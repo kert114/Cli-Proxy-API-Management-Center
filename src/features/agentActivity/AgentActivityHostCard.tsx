@@ -138,17 +138,23 @@ export function AgentActivityHostCard({ host }: { host: ActivityHost }) {
               <h3>{t('agent_activity.agents')}</h3>
               {host.agents.counts ? (
                 <dl className={styles.counts}>
-                  {AGENT_STATES.map((state) => {
-                    const count = host.agents.counts?.[state];
-                    return (
+                  {[
+                    // Starting is a brief hand-off between Preparing and Running.
+                    ...AGENT_STATES.filter((state) => state !== 'starting').map(
+                      (state) => [state, host.agents.counts?.[state]] as const
+                    ),
+                    // Agent counts are T3 runs; these are the commands those agents queued in run-capped.
+                    ['jobs_queued', queued?.length] as const,
+                    ['jobs_running', running?.length] as const,
+                  ].map(
+                    ([state, count]) =>
                       count !== undefined && (
                         <div key={state}>
                           <dt>{t(`agent_activity.agent_states.${state}`)}</dt>
                           <dd>{count.toLocaleString(i18n.language)}</dd>
                         </div>
                       )
-                    );
-                  })}
+                  )}
                 </dl>
               ) : (
                 <p className={styles.detail}>{available(host.agents.reason)}</p>

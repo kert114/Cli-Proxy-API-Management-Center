@@ -178,7 +178,9 @@
       "starting": "Starting",
       "running": "Running",
       "waiting": "Waiting",
-      "waiting_for_children": "Waiting on children"
+      "waiting_for_children": "Waiting on children",
+      "jobs_queued": "Jobs queued",
+      "jobs_running": "Jobs running"
     },
     "jobs": "Jobs",
     "no_jobs": "No running or queued jobs.",
