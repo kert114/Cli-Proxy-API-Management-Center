@@ -178,7 +178,9 @@
       "starting": "Khởi động",
       "running": "Đang chạy",
       "waiting": "Đang chờ",
-      "waiting_for_children": "Chờ tác vụ con"
+      "waiting_for_children": "Chờ tác vụ con",
+      "jobs_queued": "Tác vụ đang chờ",
+      "jobs_running": "Tác vụ đang chạy"
     },
     "jobs": "Công việc",
     "no_jobs": "Không có công việc nào đang chạy hoặc xếp hàng.",

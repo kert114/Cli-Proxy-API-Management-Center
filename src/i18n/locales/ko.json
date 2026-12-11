@@ -178,7 +178,9 @@
       "starting": "시작 중",
       "running": "실행 중",
       "waiting": "대기 중",
-      "waiting_for_children": "하위 작업 대기"
+      "waiting_for_children": "하위 작업 대기",
+      "jobs_queued": "대기 중인 작업",
+      "jobs_running": "실행 중인 작업"
     },
     "jobs": "작업",
     "no_jobs": "실행 중이거나 대기열에 있는 작업이 없습니다.",

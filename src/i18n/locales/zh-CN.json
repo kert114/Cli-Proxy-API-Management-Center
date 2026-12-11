@@ -177,7 +177,9 @@
       "starting": "启动中",
       "running": "运行中",
       "waiting": "等待中",
-      "waiting_for_children": "等待子任务"
+      "waiting_for_children": "等待子任务",
+      "jobs_queued": "排队中的任务",
+      "jobs_running": "运行中的任务"
     },
     "jobs": "任务",
     "no_jobs": "没有运行或排队中的任务。",

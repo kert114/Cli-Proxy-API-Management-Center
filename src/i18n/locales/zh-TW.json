@@ -177,7 +177,9 @@
       "starting": "啟動中",
       "running": "執行中",
       "waiting": "等候中",
-      "waiting_for_children": "等候子工作"
+      "waiting_for_children": "等候子工作",
+      "jobs_queued": "排隊中的工作",
+      "jobs_running": "執行中的工作"
     },
     "jobs": "工作",
     "no_jobs": "沒有執行或排隊中的工作。",
