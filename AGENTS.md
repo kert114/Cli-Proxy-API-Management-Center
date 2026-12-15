@@ -80,14 +80,13 @@ Maintain shared repository guidance in `AGENTS.md`. When updating it, synchroniz
 
 ## Personal-project delivery
 
-This personal CLIProxyAPI dashboard repository has standing authorization to
-merge verified changes into `main` and update its local dashboard without a
-separate approval request. Create a PR for history, run the relevant checks,
-then merge it yourself and apply the completed dashboard HTML locally. Do not
-wait for another approval or a human review solely because a PR exists. Back up
-the previous HTML and verify the served artifact. Do not restart the proxy when
-an HTML update is sufficient. Preserve secrets, configuration and unrelated work.
+Only in `kert114/Cli-Proxy-API-Management-Center`, open a PR for history.
+Once all checks and reviews pass at the exact PR head, merge it into `main`
+yourself with a merge commit pinned to that head. This is standing approval
+for the merge and local dashboard update. Do not ask again.
 
-This exception applies only to this personal CLIProxyAPI project, not other
-projects, hosted environments, destructive data operations or unrelated services.
-Respect repository protections and failing checks; never bypass them.
+Build from the latest merged `main` to retain other changes. Back up the
+current local HTML, install the new HTML and verify the served file matches.
+Skip proxy restarts when HTML alone suffices. Respect protections and failed
+checks. Preserve data, secrets, configuration and unrelated work. This grant
+excludes upstream, hosted environments and other services.
