@@ -300,13 +300,13 @@
         "full": {
           "title": "CI đầy đủ",
           "pill": "Có điều kiện",
-          "trigger": "Bắt buộc với thay đổi Platform rủi ro cao. Cũng chạy khi có nhãn full-ci hoặc xác thực thủ công.",
-          "where": "GitHub Actions. Kiểm thử PostgreSQL chạy ở cả hai repo. Playwright chỉ chạy ở Platform, trên runner Blacksmith 8 vCPU với API giả lập."
+          "trigger": "Thay đổi Platform rủi ro cao bắt buộc có nhãn full-ci. Bạn cũng có thể yêu cầu CI đầy đủ thủ công.",
+          "where": "GitHub Actions. Kiểm thử PostgreSQL chạy với dịch vụ PostgreSQL ở cả hai repo. Playwright Chromium chỉ chạy ở Platform, trên runner Blacksmith 8 vCPU với API giả lập."
         },
         "release": {
           "title": "Diễn tập trước phát hành",
-          "trigger": "Diễn tập bản ứng viên trên hosted dev trước khi phát hành; không phải toàn bộ bản phát hành",
-          "where": "GitHub Actions: trình duyệt cô lập trên bản build đã triển khai lên hosted dev"
+          "trigger": "Bắt buộc trước khi đánh dấu bản ứng viên phát hành là sẵn sàng",
+          "where": "Trình duyệt cô lập trên hosted dev, ngoài GitHub Actions"
         },
         "manual": {
           "title": "Smoke trên hosted dev",
@@ -321,11 +321,12 @@
         "heavy": "Job nặng",
         "unit": "Unit test",
         "static": "Kiểm tra tĩnh",
-        "postgres": "Kiểm thử PostgreSQL · Platform và Pipelines",
-        "browser": "Kiểm thử trình duyệt Playwright · chỉ Platform",
+        "postgres": "Kiểm thử dịch vụ PostgreSQL · Platform và Pipelines",
+        "browser": "Kiểm thử Playwright Chromium · chỉ Platform",
         "upload": "Tải lên",
-        "processed": "Đã xử lý",
-        "ask": "Hỏi kèm nguồn",
+        "processed": "Chờ xử lý",
+        "ask": "Hỏi",
+        "open_source": "Mở nguồn được trích dẫn",
         "cleanup": "Dọn dẹp",
         "sign_in": "Đăng nhập",
         "pages": "Kiểm tra trang"

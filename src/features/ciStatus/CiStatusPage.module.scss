@@ -601,7 +601,7 @@
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--text-tertiary);
+    color: var(--text-secondary);
   }
 
   dd {
@@ -671,7 +671,7 @@ code.chip {
 .branchNote {
   margin: 4px 0 0;
   font-size: 11px;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
 }
 
 /* Compact horizontal rows for the side branch and the manual aside. */
@@ -988,6 +988,12 @@ code.chip {
     td {
       padding-left: 0;
       text-align: left;
+    }
+
+    /* Three narrow columns cannot fit long translated counts on one line; let them wrap. */
+    td:not(:has(.delta)),
+    td > :not(.delta) {
+      white-space: normal;
     }
 
     td:has(.delta) {

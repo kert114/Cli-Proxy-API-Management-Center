@@ -300,13 +300,13 @@
         "full": {
           "title": "Full CI",
           "pill": "Conditional",
-          "trigger": "Required for high-risk Platform changes. Also runs on full-ci or manual validation.",
-          "where": "GitHub Actions. PostgreSQL tests run in both repos. Playwright runs in Platform only, on a Blacksmith 8 vCPU runner against a mocked API."
+          "trigger": "High-risk Platform changes require the full-ci label. You can also request full CI manually.",
+          "where": "GitHub Actions. PostgreSQL tests run against a PostgreSQL service in both repos. Playwright Chromium runs in Platform only, on a Blacksmith 8 vCPU runner against a mocked API."
         },
         "release": {
           "title": "Pre-release rehearsal",
-          "trigger": "Rehearses a release candidate on hosted dev before it ships; not the whole release",
-          "where": "GitHub Actions: an isolated browser on the build deployed to hosted dev"
+          "trigger": "Required before marking a release candidate ready",
+          "where": "An isolated browser on hosted dev, outside GitHub Actions"
         },
         "manual": {
           "title": "Hosted-dev smoke",
@@ -321,11 +321,12 @@
         "heavy": "Heavy jobs",
         "unit": "Unit tests",
         "static": "Static checks",
-        "postgres": "PostgreSQL tests · Platform and Pipelines",
-        "browser": "Playwright browser tests · Platform only",
+        "postgres": "PostgreSQL service tests · Platform and Pipelines",
+        "browser": "Playwright Chromium tests · Platform only",
         "upload": "Upload",
-        "processed": "Processed",
-        "ask": "Ask with source",
+        "processed": "Wait for processing",
+        "ask": "Ask",
+        "open_source": "Open cited source",
         "cleanup": "Cleanup",
         "sign_in": "Sign in",
         "pages": "Check pages"

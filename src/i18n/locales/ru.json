@@ -307,13 +307,13 @@
         "full": {
           "title": "Полный CI",
           "pill": "По условию",
-          "trigger": "Обязателен для рискованных изменений Platform. Также запускается меткой full-ci или ручной проверкой.",
-          "where": "GitHub Actions. Тесты PostgreSQL идут в обоих репозиториях. Playwright — только в Platform, на раннере Blacksmith 8 vCPU с имитацией API."
+          "trigger": "Рискованные изменения Platform требуют метки full-ci. Полный CI также можно запросить вручную.",
+          "where": "GitHub Actions. Тесты PostgreSQL идут в обоих репозиториях на сервисе PostgreSQL. Playwright Chromium — только в Platform, на раннере Blacksmith 8 vCPU с имитацией API."
         },
         "release": {
           "title": "Репетиция перед релизом",
-          "trigger": "Проверяет кандидат в релиз на hosted dev до выпуска; это не весь релиз",
-          "where": "GitHub Actions: изолированный браузер на сборке, развёрнутой на hosted dev"
+          "trigger": "Обязательна, прежде чем отметить кандидат в релиз как готовый",
+          "where": "Изолированный браузер на hosted dev, вне GitHub Actions"
         },
         "manual": {
           "title": "Smoke на hosted dev",
@@ -328,11 +328,12 @@
         "heavy": "Тяжёлые задания",
         "unit": "Модульные тесты",
         "static": "Статические проверки",
-        "postgres": "Тесты PostgreSQL · Platform и Pipelines",
-        "browser": "Браузерные тесты Playwright · только Platform",
+        "postgres": "Тесты на сервисе PostgreSQL · Platform и Pipelines",
+        "browser": "Тесты Playwright Chromium · только Platform",
         "upload": "Загрузка",
-        "processed": "Обработано",
-        "ask": "Вопрос с источником",
+        "processed": "Ожидание обработки",
+        "ask": "Вопрос",
+        "open_source": "Открыть цитируемый источник",
         "cleanup": "Очистка",
         "sign_in": "Вход",
         "pages": "Проверка страниц"

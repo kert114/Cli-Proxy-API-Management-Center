@@ -300,13 +300,13 @@
         "full": {
           "title": "전체 CI",
           "pill": "조건부",
-          "trigger": "고위험 Platform 변경에는 필수입니다. full-ci 레이블이나 수동 검증으로도 실행됩니다.",
-          "where": "GitHub Actions. PostgreSQL 테스트는 두 저장소 모두에서 실행됩니다. Playwright는 Platform에서만 Blacksmith 8 vCPU 러너와 모의 API로 실행됩니다."
+          "trigger": "고위험 Platform 변경에는 full-ci 레이블이 필요합니다. 전체 CI를 수동으로 요청할 수도 있습니다.",
+          "where": "GitHub Actions. PostgreSQL 테스트는 두 저장소 모두에서 PostgreSQL 서비스에 대해 실행됩니다. Playwright Chromium은 Platform에서만 Blacksmith 8 vCPU 러너와 모의 API로 실행됩니다."
         },
         "release": {
           "title": "릴리스 전 리허설",
-          "trigger": "출시 전에 호스팅 개발 환경에서 릴리스 후보를 리허설합니다. 전체 릴리스는 아닙니다",
-          "where": "GitHub Actions: 호스팅 개발 환경에 배포된 빌드에서 격리된 브라우저"
+          "trigger": "릴리스 후보를 준비 완료로 표시하기 전에 필요",
+          "where": "호스팅 개발 환경의 격리된 브라우저, GitHub Actions 외부"
         },
         "manual": {
           "title": "호스팅 dev 스모크",
@@ -321,11 +321,12 @@
         "heavy": "무거운 작업",
         "unit": "단위 테스트",
         "static": "정적 검사",
-        "postgres": "PostgreSQL 테스트 · Platform 및 Pipelines",
-        "browser": "Playwright 브라우저 테스트 · Platform 전용",
+        "postgres": "PostgreSQL 서비스 테스트 · Platform 및 Pipelines",
+        "browser": "Playwright Chromium 테스트 · Platform만",
         "upload": "업로드",
-        "processed": "처리 완료",
-        "ask": "출처와 함께 질문",
+        "processed": "처리 대기",
+        "ask": "질문",
+        "open_source": "인용 출처 열기",
         "cleanup": "정리",
         "sign_in": "로그인",
         "pages": "페이지 확인"

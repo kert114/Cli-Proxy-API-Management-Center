@@ -22,7 +22,7 @@ const STEP_JOBS: Record<FlowStep, readonly string[]> = {
   local: ['checks', 'affected', 'heavy'],
   pr: ['unit', 'static'],
   full: ['postgres', 'browser'],
-  release: ['upload', 'processed', 'ask', 'cleanup'],
+  release: ['upload', 'processed', 'ask', 'open_source', 'cleanup'],
   manual: ['sign_in', 'pages'],
 };
 

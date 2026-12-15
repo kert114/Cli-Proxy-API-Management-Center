@@ -748,6 +748,15 @@ describe('CI job routing', () => {
     expect(names('other')).toEqual(['Nightly fuzzing']);
   });
 
+  test('keeps routes named like Object prototype members visible under Other', () => {
+    const { groups } = groupLocations([
+      { name: 'constructor', where: 'Somewhere new', when: '' },
+      { name: '__proto__', where: 'Somewhere else', when: '' },
+      { name: 'toString', where: 'Elsewhere', when: '' },
+    ]);
+    expect(groups.other.map((item) => item.name)).toEqual(['constructor', '__proto__', 'toString']);
+  });
+
   test('reports missing or empty routing as not reported', () => {
     expect(groupLocations(undefined).reported).toBe(false);
     expect(groupLocations([]).reported).toBe(false);
@@ -942,12 +951,13 @@ describe('CI job flow copy and interpolation', () => {
     const markup = await render('en');
     const full = markup.slice(markup.indexOf('data-kind="full"'));
     expect(markup).not.toContain('not a required step');
+    expect(full).not.toContain('Also runs on full-ci or manual validation');
     expect(full).toContain(
-      'Required for high-risk Platform changes. Also runs on full-ci or manual validation.'
+      'High-risk Platform changes require the full-ci label. You can also request full CI manually.'
     );
     expect(full).toContain('<code>full-ci</code>');
-    expect(full).toContain('PostgreSQL tests · Platform and Pipelines');
-    expect(full).toContain('Playwright browser tests · Platform only');
+    expect(full).toContain('PostgreSQL service tests · Platform and Pipelines');
+    expect(full).toContain('Playwright Chromium tests · Platform only');
     expect(full).toMatch(/Blacksmith 8 vCPU runner/);
     expect(full).toContain('mocked API');
   });
@@ -960,11 +970,11 @@ describe('CI job flow copy and interpolation', () => {
     expect(local).toContain('vm1 or vm2');
     const release = markup.slice(markup.indexOf('data-step="release"'));
     expect(release).toContain('Pre-release rehearsal');
-    expect(release).toContain('hosted dev');
-    expect(release).toContain('not the whole release');
+    expect(release).toContain('An isolated browser on hosted dev, outside GitHub Actions');
+    expect(release).toContain('Required before marking a release candidate ready');
     const sequence = release.slice(release.indexOf('<ol'), release.indexOf('</ol>'));
-    const order = ['Upload', 'Processed', 'Ask with source', 'Cleanup'].map((job) =>
-      sequence.indexOf(`>${job}<`)
+    const order = ['Upload', 'Wait for processing', 'Ask', 'Open cited source', 'Cleanup'].map(
+      (job) => sequence.indexOf(`>${job}<`)
     );
     expect(order.every((index) => index >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -973,6 +983,55 @@ describe('CI job flow copy and interpolation', () => {
     expect(manual).toContain('against hosted dev');
     expect(manual).toContain('Signs in and checks pages');
     expect(manual).toContain('read-only');
+  });
+
+  test('places the release rehearsal outside GitHub Actions in every locale', () => {
+    for (const name of LOCALES) {
+      const { flow } = locale(name).ci_status as {
+        flow: { steps: Record<string, Record<string, string>>; jobs: Record<string, string> };
+      };
+      const where = flow.steps.release.where;
+      expect({ name, runsInActions: /^GitHub Actions/.test(where) }).toEqual({
+        name,
+        runsInActions: false,
+      });
+      expect({ name, namesActions: where.includes('GitHub Actions') }).toEqual({
+        name,
+        namesActions: true,
+      });
+      expect({ name, open: typeof flow.jobs.open_source }).toEqual({ name, open: 'string' });
+    }
+    const english = (
+      locale('en').ci_status as { flow: { steps: Record<string, Record<string, string>> } }
+    ).flow.steps.release;
+    expect(english.where).toBe('An isolated browser on hosted dev, outside GitHub Actions');
+    expect(english.trigger).toBe('Required before marking a release candidate ready');
+  });
+
+  test('describes Full CI as a PostgreSQL service and Playwright Chromium', async () => {
+    const markup = await render('en');
+    const full = markup.slice(markup.indexOf('data-kind="full"'));
+    expect(full).toContain('PostgreSQL service');
+    expect(full).toContain('Playwright Chromium');
+  });
+
+  test('renders routes named like Object prototype members under Other', async () => {
+    const markup = await render('en', [
+      ...REAL_LOCATIONS,
+      { name: 'constructor', where: 'Somewhere new', when: '' },
+      { name: '__proto__', where: 'Somewhere else', when: '' },
+    ]);
+    const other = markup.slice(markup.indexOf('Other reported routes (2)'));
+    expect(markup).toContain('Other reported routes (2)');
+    expect(other).toContain('<dt>constructor</dt>');
+    expect(other).toContain('<dt>__proto__</dt>');
+  });
+
+  test('gives small flow labels and branch notes secondary text contrast', () => {
+    const scss = readFileSync('src/features/ciStatus/CiStatusPage.module.scss', 'utf8');
+    const facts = scss.slice(scss.indexOf('.stepFacts {'), scss.indexOf('.chips {'));
+    expect(facts).toMatch(/dt \{[^}]*color: var\(--text-secondary\)/);
+    expect(scss).toMatch(/\.branchNote \{[^}]*color: var\(--text-secondary\)/);
   });
 
   test('keeps Full CI attached to step 2 as a side branch, not a gate before release', async () => {
@@ -998,6 +1057,15 @@ describe('CI observed activity at narrow widths', () => {
     expect(activity).not.toMatch(/td \{[^}]*white-space: nowrap/);
     expect(activity).toMatch(/\.delta \{[^}]*white-space: normal/);
     expect(activity).toMatch(/overflow-wrap: anywhere/);
+  });
+
+  test('lets narrow local machine cells wrap instead of overflowing the panel', () => {
+    const scss = readFileSync('src/features/ciStatus/CiStatusPage.module.scss', 'utf8');
+    const narrow = scss.slice(scss.indexOf('@media (max-width: 600px)'));
+    const activity = narrow.slice(narrow.indexOf('.activity {'));
+    expect(activity).toMatch(
+      /td:not\(:has\(\.delta\)\),\s*td > :not\(\.delta\) \{[^}]*white-space: normal/
+    );
   });
 
   test('lets long step tags wrap inside narrow cards', () => {

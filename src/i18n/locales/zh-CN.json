@@ -299,13 +299,13 @@
         "full": {
           "title": "完整 CI",
           "pill": "按条件",
-          "trigger": "高风险 Platform 变更必须运行。添加 full-ci 标签或手动验证时也会运行。",
-          "where": "GitHub Actions。PostgreSQL 测试在两个仓库中运行。Playwright 只在 Platform 中运行，使用 Blacksmith 8 vCPU 运行器和模拟 API。"
+          "trigger": "高风险 Platform 变更必须添加 full-ci 标签。你也可以手动请求完整 CI。",
+          "where": "GitHub Actions。PostgreSQL 测试在两个仓库中针对 PostgreSQL 服务运行。Playwright Chromium 只在 Platform 中运行，使用 Blacksmith 8 vCPU 运行器和模拟 API。"
         },
         "release": {
           "title": "发布前演练",
-          "trigger": "在发布前于托管开发环境演练候选版本；并非完整发布",
-          "where": "GitHub Actions：在部署到托管开发环境的构建上使用隔离浏览器"
+          "trigger": "将候选版本标记为就绪前必须完成",
+          "where": "托管开发环境上的隔离浏览器，在 GitHub Actions 之外"
         },
         "manual": {
           "title": "托管开发环境冒烟测试",
@@ -320,11 +320,12 @@
         "heavy": "重型作业",
         "unit": "单元测试",
         "static": "静态检查",
-        "postgres": "PostgreSQL 测试 · Platform 和 Pipelines",
-        "browser": "Playwright 浏览器测试 · 仅 Platform",
+        "postgres": "PostgreSQL 服务测试 · Platform 和 Pipelines",
+        "browser": "Playwright Chromium 测试 · 仅 Platform",
         "upload": "上传",
-        "processed": "处理完成",
-        "ask": "带来源提问",
+        "processed": "等待处理",
+        "ask": "提问",
+        "open_source": "打开引用来源",
         "cleanup": "清理",
         "sign_in": "登录",
         "pages": "检查页面"

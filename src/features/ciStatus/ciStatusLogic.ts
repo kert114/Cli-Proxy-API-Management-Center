@@ -95,18 +95,18 @@ export function trendPoints(current?: CiWindow, previous?: CiWindow) {
 export type CiRouteStage = 'local' | 'pr' | 'full' | 'release' | 'manual' | 'coverage';
 export type CiRouteGroup = CiRouteStage | 'other';
 
-const ROUTE_STAGES: Record<string, CiRouteStage> = {
-  'commit and push': 'local',
-  'affected tests': 'local',
-  'heavy work': 'local',
-  'platform pr and development': 'pr',
-  'pipelines pr and development': 'pr',
-  postgresql: 'full',
-  'platform browser gate': 'full',
-  'ai brain release rehearsal': 'release',
-  'hosted-dev smoke': 'manual',
-  'cost coverage': 'coverage',
-};
+const ROUTE_STAGES = new Map<string, CiRouteStage>([
+  ['commit and push', 'local'],
+  ['affected tests', 'local'],
+  ['heavy work', 'local'],
+  ['platform pr and development', 'pr'],
+  ['pipelines pr and development', 'pr'],
+  ['postgresql', 'full'],
+  ['platform browser gate', 'full'],
+  ['ai brain release rehearsal', 'release'],
+  ['hosted-dev smoke', 'manual'],
+  ['cost coverage', 'coverage'],
+]);
 
 const routeKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -130,7 +130,7 @@ export function groupLocations(locations: CiLocation[] | undefined) {
     const id = JSON.stringify([key, location.where.trim(), location.when.trim()]);
     if (seen.has(id)) continue;
     seen.add(id);
-    groups[ROUTE_STAGES[key] ?? 'other'].push(location);
+    groups[ROUTE_STAGES.get(key) ?? 'other'].push(location);
   }
   return { reported: seen.size > 0, groups };
 }
