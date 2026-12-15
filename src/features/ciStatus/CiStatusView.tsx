@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -10,17 +10,20 @@ import { formatRelativeInstant } from '@/utils/quota/relativeTime';
 import {
   ciAttention,
   compareValues,
+  defaultRunFilter,
+  filterRuns,
   isCiStale,
   isRunActive,
   isRunFailed,
-  orderRuns,
   trendPoints,
   windowPair,
   type CiRange,
+  type CiRunFilter,
 } from './ciStatusLogic';
 import styles from './CiStatusPage.module.scss';
 
-const RUN_LIMIT = 12;
+const RUN_PAGE = 6;
+const RUN_FILTERS = ['failed', 'active', 'latest'] as const;
 const COST_LIMIT = 8;
 
 export interface CiStatusViewProps {
@@ -145,7 +148,6 @@ function runTone(run: CiRun): Tone | 'active' {
 
 function RunList({ runs, now }: { runs: CiRun[]; now: number }) {
   const { t, seconds } = useFormatters();
-  if (runs.length === 0) return <p className={styles.muted}>{t('ci_status.no_runs')}</p>;
   return (
     <ul className={styles.runs}>
       {runs.map((run, index) => {
@@ -193,6 +195,53 @@ function RunList({ runs, now }: { runs: CiRun[]; now: number }) {
         );
       })}
     </ul>
+  );
+}
+
+function RunPanel({ runs, now }: { runs: CiRun[]; now: number }) {
+  const { t, count } = useFormatters();
+  const [filter, setFilter] = useState<CiRunFilter>(() => defaultRunFilter(runs));
+  const [expanded, setExpanded] = useState(false);
+  const visible = filterRuns(runs, filter);
+  const shown = expanded ? visible : visible.slice(0, RUN_PAGE);
+  return (
+    <>
+      <div className={styles.runFilters} role="group" aria-label={t('ci_status.run_filter')}>
+        {RUN_FILTERS.map((value) => (
+          <Button
+            key={value}
+            size="sm"
+            variant={filter === value ? 'secondary' : 'ghost'}
+            aria-pressed={filter === value}
+            onClick={() => {
+              setFilter(value);
+              setExpanded(false);
+            }}
+          >
+            {t(`ci_status.filter.${value}`)}
+            <span className={styles.filterCount}>{count(filterRuns(runs, value).length)}</span>
+          </Button>
+        ))}
+      </div>
+      {shown.length ? (
+        <RunList runs={shown} now={now} />
+      ) : (
+        <p className={styles.muted}>{t(`ci_status.no_runs_${filter}`)}</p>
+      )}
+      {visible.length > RUN_PAGE && (
+        <Button
+          className={styles.showMore}
+          size="sm"
+          variant="ghost"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded
+            ? t('ci_status.show_fewer')
+            : t('ci_status.show_all', { value: count(visible.length) })}
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -267,7 +316,7 @@ function CostList({
   extra,
 }: {
   rows: { name: string; cost: number | null; jobs: number | null; meta?: string }[];
-  previous: Map<string, number | null>;
+  previous?: Map<string, number | null>;
   previousLabel: string;
   extra?: (name: string) => ReactNode;
 }) {
@@ -291,7 +340,7 @@ function CostList({
             <strong>{money(row.cost)}</strong>
             <Delta
               current={row.cost}
-              previous={previous.has(row.name) ? previous.get(row.name) : null}
+              previous={previous?.get(row.name) ?? null}
               format={money}
               label={previousLabel}
             />
@@ -319,15 +368,15 @@ export function CiStatusView({
   const message = error || t('ci_status.unknown_error');
   const pair = snapshot ? windowPair(snapshot, range) : { current: undefined, previous: undefined };
   const previousLabel = t(`ci_status.vs_previous_${range}`);
-  const runs = snapshot ? orderRuns(snapshot.runs).slice(0, RUN_LIMIT) : [];
-  const attention = ciAttention(snapshot?.runs ?? []);
+  const attention = ciAttention(snapshot?.runs ?? [], snapshot?.errors ?? []);
   const stale = snapshot ? isCiStale(snapshot.generatedAt, now) : false;
   const points = trendPoints(pair.current, pair.previous);
   const repoChanges = new Map(pair.current?.repos.map((repo) => [repo.name, repo.changes]));
   const runners = pair.current?.runners;
+  const previousRunners = pair.previous?.runners;
   const headline =
-    attention.tone === 'clear'
-      ? t('ci_status.attention.clear')
+    attention.tone === 'clear' || attention.tone === 'partial' || attention.tone === 'unavailable'
+      ? t(`ci_status.attention.${attention.tone}`)
       : [
           attention.failed ? t('ci_status.attention.failed', { count: attention.failed }) : '',
           attention.active ? t('ci_status.attention.active', { count: attention.active }) : '',
@@ -379,36 +428,70 @@ export function CiStatusView({
 
       {snapshot && (
         <>
-          <section className={styles.status} data-tone={attention.tone} role="status">
-            <div className={styles.statusMain}>
-              <span className={styles.dot} aria-hidden="true" />
-              <div>
-                <h2>{headline}</h2>
-                <p>{t('ci_status.attention.sample', { count: snapshot.runs.length })}</p>
+          <div className={styles.top}>
+            <section className={styles.status} data-tone={attention.tone} role="status">
+              <div className={styles.statusMain}>
+                <span className={styles.dot} aria-hidden="true" />
+                <div>
+                  <h2>{headline}</h2>
+                  <p>
+                    {attention.tone === 'unavailable'
+                      ? t('ci_status.attention.unavailable_detail')
+                      : t('ci_status.attention.sample', { count: snapshot.runs.length })}
+                  </p>
+                </div>
               </div>
-            </div>
-            {(stale || failed || snapshot.errors.length > 0) && (
-              <ul className={styles.alerts}>
-                {stale && (
-                  <li data-tone="warn">
-                    <strong>{t('ci_status.stale')}</strong>{' '}
-                    {t('ci_status.stale_detail', {
-                      age: relative(snapshot.generatedAt, now),
-                    })}
-                  </li>
-                )}
-                {failed && <li data-tone="bad">{t('ci_status.refresh_failed', { message })}</li>}
-                {snapshot.errors.map((item) => (
-                  <li key={item} data-tone="bad">
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+              {(stale || failed || attention.partial || snapshot.errors.length > 0) && (
+                <ul className={styles.alerts}>
+                  {stale && (
+                    <li data-tone="warn">
+                      <strong>{t('ci_status.stale')}</strong>{' '}
+                      {t('ci_status.stale_detail', {
+                        age: relative(snapshot.generatedAt, now),
+                      })}
+                    </li>
+                  )}
+                  {failed && <li data-tone="bad">{t('ci_status.refresh_failed', { message })}</li>}
+                  {attention.partial && (
+                    <li data-tone="warn">
+                      <strong>{t('ci_status.partial')}</strong> {t('ci_status.partial_detail')}
+                    </li>
+                  )}
+                  {snapshot.errors.map((item) => (
+                    <li key={item} data-tone="bad">
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <Section
+              title={t('ci_status.review_title')}
+              hint={
+                snapshot.review?.generatedAt !== undefined ? (
+                  <Time ms={snapshot.review.generatedAt} now={now} />
+                ) : undefined
+              }
+            >
+              {snapshot.review ? (
+                <div className={styles.review}>
+                  <p>{snapshot.review.summary}</p>
+                  {snapshot.review.findings.length > 0 && (
+                    <ul>
+                      {snapshot.review.findings.map((finding) => (
+                        <li key={finding}>{finding}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ) : (
+                <p className={styles.muted}>{t('ci_status.no_review')}</p>
+              )}
+            </Section>
+          </div>
 
           <Section title={t('ci_status.runs_title')} hint={t('ci_status.runs_hint')}>
-            <RunList runs={runs} now={now} />
+            <RunPanel runs={snapshot.runs} now={now} />
           </Section>
 
           <Section title={t(`ci_status.window_${range}`)} hint={t('ci_status.costs_hint')}>
@@ -471,6 +554,7 @@ export function CiStatusView({
             <div className={styles.where}>
               <div>
                 <h3>{t('ci_status.local_title')}</h3>
+                <p className={styles.note}>{t('ci_status.non_pass_hint')}</p>
                 {snapshot.local.length ? (
                   <ul className={styles.facts}>
                     {snapshot.local.map((host) => (
@@ -478,8 +562,8 @@ export function CiStatusView({
                         <strong>{host.host}</strong>
                         <span>{t('ci_status.jobs_count', { value: count(host.jobs) })}</span>
                         <span>{seconds(host.seconds)}</span>
-                        <span data-tone={host.failed ? 'bad' : undefined}>
-                          {t('ci_status.failed_count', { value: count(host.failed) })}
+                        <span title={t('ci_status.non_pass_hint')}>
+                          {t('ci_status.non_pass_count', { value: count(host.failed) })}
                         </span>
                       </li>
                     ))}
@@ -497,7 +581,17 @@ export function CiStatusView({
                         <code title={runner.name}>{runner.name}</code>
                         <span>{t('ci_status.jobs_count', { value: count(runner.jobs) })}</span>
                         <span>{seconds(runner.minutes == null ? null : runner.minutes * 60)}</span>
-                        <span>{money(runner.cost)}</span>
+                        <span className={styles.runnerCost}>
+                          {money(runner.cost)}{' '}
+                          <Delta
+                            current={runner.cost}
+                            previous={
+                              previousRunners?.find((item) => item.name === runner.name)?.cost
+                            }
+                            format={money}
+                            label={previousLabel}
+                          />
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -522,43 +616,16 @@ export function CiStatusView({
             </div>
           </Section>
 
-          <div className={styles.grid}>
-            <Section
-              title={t('ci_status.review_title')}
-              hint={
-                snapshot.review?.generatedAt !== undefined ? (
-                  <Time ms={snapshot.review.generatedAt} now={now} />
-                ) : undefined
-              }
-            >
-              {snapshot.review ? (
-                <div className={styles.review}>
-                  <p>{snapshot.review.summary}</p>
-                  {snapshot.review.findings.length > 0 && (
-                    <ul>
-                      {snapshot.review.findings.map((finding) => (
-                        <li key={finding}>{finding}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ) : (
-                <p className={styles.muted}>{t('ci_status.no_review')}</p>
-              )}
-            </Section>
-            <Section title={t('ci_status.limits_title')}>
-              <ul className={styles.limits}>
-                {(['price', 'overlap', 'changes', 'runs', 'local', 'cadence'] as const).map(
-                  (key) => (
-                    <li key={key}>{t(`ci_status.limits.${key}`)}</li>
-                  )
-                )}
-                {snapshot.notes.map((note) => (
-                  <li key={note}>{note}</li>
-                ))}
-              </ul>
-            </Section>
-          </div>
+          <Section title={t('ci_status.limits_title')}>
+            <ul className={styles.limits}>
+              {(['price', 'overlap', 'changes', 'runs', 'local', 'cadence'] as const).map((key) => (
+                <li key={key}>{t(`ci_status.limits.${key}`)}</li>
+              ))}
+              {snapshot.notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          </Section>
         </>
       )}
     </div>

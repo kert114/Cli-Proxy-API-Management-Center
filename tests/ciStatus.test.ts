@@ -9,6 +9,8 @@ import {
   CI_POLL_MS,
   CI_STALE_MS,
   ciAttention,
+  defaultRunFilter,
+  filterRuns,
   compareValues,
   isCiStale,
   orderRuns,
@@ -252,7 +254,12 @@ describe('CI status logic', () => {
       'in_progress',
       'success',
     ]);
-    expect(ciAttention(snapshot().runs)).toEqual({ failed: 1, active: 1, tone: 'failed' });
+    expect(ciAttention(snapshot().runs)).toEqual({
+      failed: 1,
+      active: 1,
+      tone: 'failed',
+      partial: false,
+    });
     expect(ciAttention([]).tone).toBe('clear');
   });
 
@@ -333,7 +340,7 @@ describe('CI polling', () => {
       return calls;
     });
     await flush();
-    await poller.refresh();
+    await expect(poller.refresh()).rejects.toThrow('offline');
     expect(received).toEqual([1]);
     expect(failures).toHaveLength(1);
     poller.stop();
@@ -342,6 +349,60 @@ describe('CI polling', () => {
     doc.dispatchEvent(new Event('visibilitychange'));
     await poller.refresh();
     expect(calls).toBe(2);
+  });
+});
+
+describe('CI refresh failures', () => {
+  test('rejects a manual refresh that fails so the header reports it', async () => {
+    let calls = 0;
+    const { received, failures, poller } = pollingHarness(async () => {
+      calls += 1;
+      if (calls === 2) throw new Error('CI snapshot unavailable');
+      return calls;
+    });
+    await flush();
+    const settled = await Promise.allSettled([poller.refresh()]);
+    expect(settled[0].status).toBe('rejected');
+    expect(received).toEqual([1]);
+    expect(failures).toHaveLength(1);
+    await expect(poller.refresh()).resolves.toBeUndefined();
+    expect(received).toEqual([1, 3]);
+    poller.stop();
+  });
+
+  test('rejects a refresh that joins a failing in-flight load', async () => {
+    let fail: (error: Error) => void = () => {};
+    const { failures, poller } = pollingHarness(() => new Promise((_, reject) => (fail = reject)));
+    const joined = poller.refresh();
+    fail(new Error('503'));
+    await expect(joined).rejects.toThrow('503');
+    expect(failures).toHaveLength(1);
+    poller.stop();
+  });
+
+  test('keeps automatic loads from rejecting when they fail', async () => {
+    let calls = 0;
+    const { timers, failures, doc, poller } = pollingHarness(async () => {
+      calls += 1;
+      throw new Error('offline');
+    });
+    await flush();
+    [...timers.values()][0].fn();
+    await flush();
+    doc.hidden = true;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    doc.hidden = false;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    await flush();
+    expect(calls).toBe(3);
+    expect(failures).toHaveLength(3);
+    poller.stop();
+  });
+
+  test('wires the page so header refresh rejects and the local button swallows it', () => {
+    const page = readFileSync('src/features/ciStatus/CiStatusPage.tsx', 'utf8');
+    expect(page).toContain('useHeaderRefresh(refresh, active)');
+    expect(page).toMatch(/onRefresh=\{\(\) => void refresh\(\)\?\.catch\(/);
   });
 });
 
@@ -450,4 +511,190 @@ test('routes /ci under Observe directly after Agent Activity', () => {
   );
   expect(order.every((index) => index >= 0)).toBe(true);
   expect([...order].sort((a, b) => a - b)).toEqual(order);
+});
+
+describe('CI review fixes', () => {
+  const win = (
+    label: string,
+    start: string | undefined,
+    end: string | undefined,
+    daily: { date: string; cost: number }[]
+  ) =>
+    parseCiSnapshot({
+      ...fixture,
+      windows: [{ ...fixture.windows[0], label, start, end, daily }],
+    }).windows[label as 'Last 24 hours'];
+
+  test('sums the shared UTC date when rolling 24h windows touch', () => {
+    const previous = win('Previous 24 hours', '2026-12-13T10:00:00Z', '2026-12-14T10:00:00Z', [
+      { date: '2026-12-13', cost: 3 },
+      { date: '2026-12-14', cost: 4 },
+    ]);
+    const current = win('Last 24 hours', '2026-12-14T10:00:00Z', '2026-12-15T10:00:00Z', [
+      { date: '2026-12-14', cost: 6 },
+      { date: '2026-12-15', cost: 2 },
+    ]);
+    expect(trendPoints(current, previous).map((point) => point.cost)).toEqual([3, 10, 2]);
+  });
+
+  test('sums the shared UTC date when rolling 7d windows touch', () => {
+    const previous = win('Previous 7 days', '2026-12-01T10:00:00Z', '2026-12-08T10:00:00Z', [
+      { date: '2026-12-07', cost: 5 },
+      { date: '2026-12-08', cost: 1.5 },
+    ]);
+    const current = win('Last 7 days', '2026-12-08T10:00:00Z', '2026-12-15T10:00:00Z', [
+      { date: '2026-12-08', cost: 2 },
+      { date: '2026-12-15', cost: 4 },
+    ]);
+    expect(trendPoints(current, previous)).toEqual([
+      { date: '2026-12-07', cost: 5 },
+      { date: '2026-12-08', cost: 3.5 },
+      { date: '2026-12-15', cost: 4 },
+    ]);
+  });
+
+  test('shows only the current window when cached windows do not touch', () => {
+    const current = win('Last 24 hours', '2026-12-14T10:00:00Z', '2026-12-15T10:00:00Z', [
+      { date: '2026-12-14', cost: 6 },
+      { date: '2026-12-15', cost: 2 },
+    ]);
+    const stale = win('Previous 24 hours', '2026-12-13T09:50:00Z', '2026-12-14T09:50:00Z', [
+      { date: '2026-12-13', cost: 3 },
+      { date: '2026-12-14', cost: 4 },
+    ]);
+    const undated = win('Previous 24 hours', undefined, undefined, [
+      { date: '2026-12-14', cost: 4 },
+    ]);
+    for (const previous of [stale, undated, undefined]) {
+      expect(trendPoints(current, previous).map((point) => point.cost)).toEqual([6, 2]);
+    }
+  });
+
+  test('never reports a clear feed when the GitHub feed failed with no runs', () => {
+    expect(ciAttention([], ['GitHub API rate limited'])).toMatchObject({
+      tone: 'unavailable',
+      partial: false,
+    });
+    expect(ciAttention([], [])).toMatchObject({ tone: 'clear', partial: false });
+    const runs = snapshot().runs;
+    expect(ciAttention(runs, ['GitHub API rate limited'])).toMatchObject({
+      failed: 1,
+      tone: 'failed',
+      partial: true,
+    });
+    const successes = runs.filter((run) => run.conclusion === 'success');
+    expect(ciAttention(successes, ['GitHub API rate limited']).tone).toBe('partial');
+  });
+
+  test('filters runs into failed, active and latest views', () => {
+    const runs = snapshot().runs;
+    expect(filterRuns(runs, 'failed').map((run) => run.repo)).toEqual(['sample-web']);
+    expect(filterRuns(runs, 'active').map((run) => run.workflow)).toEqual(['Release']);
+    expect(filterRuns(runs, 'latest').map((run) => run.conclusion ?? run.status)).toEqual([
+      'in_progress',
+      'failure',
+      'success',
+    ]);
+    expect(defaultRunFilter(runs)).toBe('failed');
+    expect(defaultRunFilter(runs.filter((run) => run.status !== 'completed'))).toBe('active');
+    expect(defaultRunFilter(runs.filter((run) => run.conclusion === 'success'))).toBe('latest');
+  });
+});
+
+describe('CI status view review fixes', () => {
+  const render = (props: Partial<Parameters<typeof CiStatusView>[0]> = {}) =>
+    renderToStaticMarkup(
+      createElement(CiStatusView, {
+        snapshot: snapshot(),
+        now: NOW,
+        range: '24h',
+        onRangeChange: () => {},
+        ...props,
+      })
+    );
+  const runRows = (markup: string) =>
+    markup.match(/<li data-tone="(bad|active|good|neutral)"/g) ?? [];
+
+  test('renders a neutral unavailable state instead of green when the feed failed', async () => {
+    await i18n.changeLanguage('en');
+    const markup = render({
+      snapshot: parseCiSnapshot({ ...fixture, runs: [], errors: ['GitHub API rate limited'] }),
+    });
+    expect(markup).toContain('data-tone="unavailable"');
+    expect(markup).toContain('GitHub run status unavailable');
+    expect(markup).not.toContain('No failed or active runs');
+    expect(markup).toContain('GitHub API rate limited');
+    const empty = render({ snapshot: parseCiSnapshot({ ...fixture, runs: [] }) });
+    expect(empty).toContain('data-tone="clear"');
+    expect(empty).toContain('No failed or active runs');
+  });
+
+  test('keeps failed status and marks partial data when the feed reports errors', async () => {
+    await i18n.changeLanguage('en');
+    const markup = render({
+      snapshot: parseCiSnapshot({ ...fixture, errors: ['GitHub API rate limited'] }),
+    });
+    expect(markup).toContain('data-tone="failed"');
+    expect(markup).toContain('1 failed run');
+    expect(markup).toContain('Partial data');
+  });
+
+  test('keeps active runs one click away when failures fill the sample', async () => {
+    await i18n.changeLanguage('en');
+    const many = [
+      ...Array.from({ length: 16 }, (_, index) => ({
+        ...fixture.runs[1],
+        workflow: `Failing ${index}`,
+      })),
+      ...Array.from({ length: 21 }, (_, index) => ({
+        ...fixture.runs[2],
+        workflow: `Active ${index}`,
+      })),
+      fixture.runs[0],
+    ];
+    const markup = render({ snapshot: parseCiSnapshot({ ...fixture, runs: many }) });
+    const tab = (pressed: boolean, label: string, count: number) =>
+      new RegExp(`aria-pressed="${pressed}"[^>]*>(?:<[^>]+>)*${label}(?:<[^>]+>)+${count}<`);
+    expect(markup).toMatch(tab(true, 'Failed', 16));
+    expect(markup).toMatch(tab(false, 'Active', 21));
+    expect(markup).toMatch(tab(false, 'Latest', 38));
+    expect(runRows(markup)).toHaveLength(6);
+    expect(markup).toContain('Show all 16');
+  });
+
+  test('puts the latest agent assessment next to the top status', async () => {
+    await i18n.changeLanguage('en');
+    const markup = render();
+    const review = markup.indexOf('Release workflow cost rose after cache misses.');
+    expect(review).toBeGreaterThan(markup.indexOf('1 failed run'));
+    expect(review).toBeLessThan(markup.indexOf('Sampled runs'));
+  });
+
+  test('compares runner cost by name and shows missing previous runners as unknown', async () => {
+    await i18n.changeLanguage('en');
+    const withPrevious = parseCiSnapshot({
+      ...fixture,
+      windows: [
+        fixture.windows[0],
+        {
+          ...fixture.windows[1],
+          runners: [{ name: 'blacksmith-4vcpu-ubuntu-2404', cost: 4, jobs: 10, minutes: 100 }],
+        },
+      ],
+    });
+    const runnerSection = (markup: string) =>
+      markup.slice(markup.indexOf('Blacksmith runners'), markup.indexOf('Job locations'));
+    expect(runnerSection(render({ snapshot: withPrevious }))).toContain('+100%');
+    const missing = runnerSection(render());
+    expect(missing).toContain('No previous data');
+    expect(missing).not.toContain('%');
+  });
+
+  test('explains that local non-pass counts are not CI failures', async () => {
+    await i18n.changeLanguage('en');
+    const markup = render();
+    expect(markup).toContain('2 non-pass');
+    expect(markup).toContain('deliberate red tests, timeouts and cancellations');
+    expect(markup).not.toContain('2 failed');
+  });
 });

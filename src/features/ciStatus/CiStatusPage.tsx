@@ -59,7 +59,8 @@ function CiStatusContainer({ revision }: { revision: number }) {
       onRangeChange={setRange}
       error={error}
       loading={loading}
-      onRefresh={() => void refresh()}
+      // The page shows failures through onError; only the header needs the rejection.
+      onRefresh={() => void refresh()?.catch(() => {})}
     />
   );
 }

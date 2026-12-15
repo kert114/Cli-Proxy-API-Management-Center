@@ -32,26 +32,62 @@ export const isRunFailed = (run: CiRun) =>
   run.status === 'completed' && FAILED_CONCLUSIONS.has(run.conclusion ?? '');
 export const isRunActive = (run: CiRun) => run.status !== 'completed';
 
+const runTime = (run: CiRun) => run.updated ?? run.created ?? 0;
 const runRank = (run: CiRun) => (isRunFailed(run) ? 0 : isRunActive(run) ? 1 : 2);
 
 export function orderRuns(runs: CiRun[]) {
-  return [...runs].sort(
-    (a, b) =>
-      runRank(a) - runRank(b) || (b.updated ?? b.created ?? 0) - (a.updated ?? a.created ?? 0)
-  );
+  return [...runs].sort((a, b) => runRank(a) - runRank(b) || runTime(b) - runTime(a));
 }
 
-export function ciAttention(runs: CiRun[]) {
+export type CiAttentionTone = 'failed' | 'active' | 'partial' | 'unavailable' | 'clear';
+
+/**
+ * Summarizes the run sample. Collector errors mean the sample may be incomplete, so the page
+ * never reports a clear feed then: no runs at all is "unavailable", some runs is "partial".
+ */
+export function ciAttention(runs: CiRun[], errors: string[] = []) {
   const failed = runs.filter(isRunFailed).length;
   const active = runs.filter(isRunActive).length;
-  const tone: 'failed' | 'active' | 'clear' = failed ? 'failed' : active ? 'active' : 'clear';
-  return { failed, active, tone };
+  const degraded = errors.length > 0;
+  const partial = degraded && runs.length > 0;
+  const tone: CiAttentionTone = failed
+    ? 'failed'
+    : active
+      ? 'active'
+      : degraded
+        ? partial
+          ? 'partial'
+          : 'unavailable'
+        : 'clear';
+  return { failed, active, tone, partial };
 }
 
+export type CiRunFilter = 'failed' | 'active' | 'latest';
+
+export function filterRuns(runs: CiRun[], filter: CiRunFilter) {
+  const matching =
+    filter === 'failed'
+      ? runs.filter(isRunFailed)
+      : filter === 'active'
+        ? runs.filter(isRunActive)
+        : runs;
+  return [...matching].sort((a, b) => runTime(b) - runTime(a));
+}
+
+export const defaultRunFilter = (runs: CiRun[]): CiRunFilter =>
+  runs.some(isRunFailed) ? 'failed' : runs.some(isRunActive) ? 'active' : 'latest';
+
+/**
+ * Joins daily costs of the previous and current windows. Rolling UTC windows split their
+ * boundary date between both windows, so that date's costs are summed. Windows that do not
+ * share an exact boundary (for example from different cached collector runs) are not joined.
+ */
 export function trendPoints(current?: CiWindow, previous?: CiWindow) {
+  const touching =
+    previous?.end !== undefined && current?.start !== undefined && previous.end === current.start;
   const byDate = new Map<string, number>();
-  for (const point of [...(previous?.daily ?? []), ...(current?.daily ?? [])]) {
-    byDate.set(point.date, point.cost);
+  for (const point of [...(touching ? previous.daily : []), ...(current?.daily ?? [])]) {
+    byDate.set(point.date, (byDate.get(point.date) ?? 0) + point.cost);
   }
   return [...byDate].sort(([a], [b]) => a.localeCompare(b)).map(([date, cost]) => ({ date, cost }));
 }
@@ -69,9 +105,13 @@ export interface CiPollingOptions<T> {
   intervalMs?: number;
 }
 
+type LoadResult = { ok: true } | { ok: false; error: unknown };
+
 /**
  * Polls while the document is visible, refreshes when it becomes visible again and
  * aborts the in-flight request on stop. Failures leave previously delivered data alone.
+ * Background loads never reject; `refresh` rejects with the failure so callers such as
+ * the header's Refresh All can report it.
  */
 export function startCiPolling<T>({
   fetch,
@@ -85,22 +125,25 @@ export function startCiPolling<T>({
 }: CiPollingOptions<T>) {
   const controller = new AbortController();
   let timer: TimerId | undefined;
-  let inFlight: Promise<void> | undefined;
+  let inFlight: Promise<LoadResult> | undefined;
   const cancelTimer = () => {
     if (timer !== undefined) clearTimer(timer);
     timer = undefined;
   };
-  const load = (): Promise<void> => {
-    if (controller.signal.aborted || doc.hidden) return Promise.resolve();
+  const load = (): Promise<LoadResult> => {
+    if (controller.signal.aborted || doc.hidden) return Promise.resolve({ ok: true });
     if (inFlight) return inFlight;
     cancelTimer();
     onLoading(true);
-    inFlight = (async () => {
+    inFlight = (async (): Promise<LoadResult> => {
       try {
         const value = await fetch(controller.signal);
         if (!controller.signal.aborted) onData(value);
+        return { ok: true };
       } catch (error) {
-        if (!controller.signal.aborted) onError(error);
+        if (controller.signal.aborted) return { ok: true };
+        onError(error);
+        return { ok: false, error };
       } finally {
         inFlight = undefined;
         if (!controller.signal.aborted) {
@@ -118,7 +161,10 @@ export function startCiPolling<T>({
   doc.addEventListener('visibilitychange', onVisibility);
   void load();
   return {
-    refresh: load,
+    refresh: async () => {
+      const result = await load();
+      if (!result.ok) throw result.error;
+    },
     stop: () => {
       controller.abort();
       cancelTimer();
