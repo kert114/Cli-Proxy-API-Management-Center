@@ -187,7 +187,20 @@
     },
     "jobs": "Задачи",
     "no_jobs": "Нет выполняемых задач или задач в очереди.",
-    "unnamed_job": "Задача без названия"
+    "unnamed_job": "Задача без названия",
+    "freshness": "Обновлено в {{time}} · обновляется каждые {{seconds}} с, пока страница открыта",
+    "stale_age": "Устарело · снимок {{age}}",
+    "running_for": "Выполняется {{duration}}",
+    "queued_for": "Ожидает {{duration}}",
+    "at_last_sample": "{{state}} на момент последнего снимка",
+    "job_kinds": {
+      "heavy": "Тяжёлая",
+      "light": "Лёгкая"
+    },
+    "thread": "Тред",
+    "thread_id": "…{{id}}",
+    "thread_untitled": "Без названия",
+    "open_thread": "Открыть тред {{title}} в T3 Code"
   },
   "ci_status": {
     "subtitle": "Запуски GitHub Actions, затраты и места выполнения задач",

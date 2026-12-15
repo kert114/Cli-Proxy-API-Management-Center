@@ -186,7 +186,20 @@
     },
     "jobs": "Công việc",
     "no_jobs": "Không có công việc nào đang chạy hoặc xếp hàng.",
-    "unnamed_job": "Công việc chưa có tên"
+    "unnamed_job": "Công việc chưa có tên",
+    "freshness": "Cập nhật lúc {{time}} · làm mới mỗi {{seconds}} giây khi trang đang mở",
+    "stale_age": "Cũ · lấy mẫu {{age}}",
+    "running_for": "Đang chạy {{duration}}",
+    "queued_for": "Đang chờ {{duration}}",
+    "at_last_sample": "{{state}} tại lần lấy mẫu cuối",
+    "job_kinds": {
+      "heavy": "Nặng",
+      "light": "Nhẹ"
+    },
+    "thread": "Luồng",
+    "thread_id": "…{{id}}",
+    "thread_untitled": "Không tên",
+    "open_thread": "Mở luồng {{title}} trong T3 Code"
   },
   "ci_status": {
     "subtitle": "Lượt chạy GitHub Actions, chi phí và nơi công việc chạy",

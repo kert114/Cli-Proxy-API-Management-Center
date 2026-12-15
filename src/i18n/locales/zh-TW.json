@@ -185,7 +185,20 @@
     },
     "jobs": "工作",
     "no_jobs": "沒有執行或排隊中的工作。",
-    "unnamed_job": "未命名工作"
+    "unnamed_job": "未命名工作",
+    "freshness": "更新於 {{time}} · 頁面開啟時每 {{seconds}} 秒重新整理",
+    "stale_age": "已過期 · 取樣於{{age}}",
+    "running_for": "已執行 {{duration}}",
+    "queued_for": "已等待 {{duration}}",
+    "at_last_sample": "{{state}}（截至上次取樣）",
+    "job_kinds": {
+      "heavy": "重型",
+      "light": "輕型"
+    },
+    "thread": "執行緒",
+    "thread_id": "…{{id}}",
+    "thread_untitled": "未命名",
+    "open_thread": "在 T3 Code 中開啟執行緒 {{title}}"
   },
   "ci_status": {
     "subtitle": "GitHub Actions 執行、成本及工作執行位置",

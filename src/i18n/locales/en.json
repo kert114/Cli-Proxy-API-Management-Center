@@ -186,7 +186,20 @@
     },
     "jobs": "Jobs",
     "no_jobs": "No running or queued jobs.",
-    "unnamed_job": "Unnamed job"
+    "unnamed_job": "Unnamed job",
+    "freshness": "Updated {{time}} · refreshes every {{seconds}} s while this page is open",
+    "stale_age": "Stale · sampled {{age}}",
+    "running_for": "Running for {{duration}}",
+    "queued_for": "Waiting for {{duration}}",
+    "at_last_sample": "{{state}} at last sample",
+    "job_kinds": {
+      "heavy": "Heavy",
+      "light": "Light"
+    },
+    "thread": "Thread",
+    "thread_id": "…{{id}}",
+    "thread_untitled": "Untitled",
+    "open_thread": "Open thread {{title}} in T3 Code"
   },
   "ci_status": {
     "subtitle": "GitHub Actions runs, costs and where jobs run",
