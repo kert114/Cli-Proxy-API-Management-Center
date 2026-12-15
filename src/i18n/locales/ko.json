@@ -271,16 +271,80 @@
     "jobs_count": "작업 {{value}}개",
     "non_pass_count": "미통과 {{value}}개",
     "non_pass_hint": "미통과 수에는 의도적으로 실패시킨 테스트, 시간 초과, 취소가 포함되며 CI 실패가 아닙니다.",
-    "where_title": "작업 실행 위치",
-    "where_hint": "로컬 집계는 최근 24시간 기준",
-    "local_title": "로컬 실행",
     "no_local": "보고된 로컬 실행이 없습니다.",
-    "runners_title": "Blacksmith 러너",
     "no_runners": "이 기간의 러너 분석이 없습니다.",
-    "locations_title": "작업 위치",
+    "flow": {
+      "title": "작업 흐름",
+      "hint": "변경 하나의 일반적인 경로입니다. 단계를 펼쳐 정확한 라우팅을 확인하세요.",
+      "runs": "실행 내용",
+      "where": "실행 위치",
+      "when": "시점",
+      "exact": "정확한 라우팅 ({{value}})",
+      "other": "기타 보고된 경로 ({{value}})",
+      "no_exact": "이 단계에 대해 보고된 정확한 라우팅이 없습니다.",
+      "not_reported": "수집기가 정확한 라우팅을 보고하지 않아 일반적인 경로만 표시합니다.",
+      "steps": {
+        "local": {
+          "title": "푸시 전",
+          "trigger": "커밋하거나 푸시할 때",
+          "where": "로컬 체크아웃 또는 조건에 맞는 Linux 워커"
+        },
+        "pr": {
+          "title": "풀 리퀘스트와 development",
+          "trigger": "풀 리퀘스트가 열리거나 development가 갱신될 때",
+          "where": "Blacksmith 및 GitHub 러너의 GitHub Actions"
+        },
+        "full": {
+          "title": "전체 CI",
+          "pill": "필요할 때만",
+          "trigger": "필요한 변경에만 실행; 필수 단계 아님",
+          "where": "GitHub Actions: PostgreSQL 서비스와 8 vCPU 브라우저 러너"
+        },
+        "release": {
+          "title": "릴리스",
+          "trigger": "릴리스 후보를 리허설할 때",
+          "where": "배포된 빌드의 격리된 브라우저"
+        },
+        "manual": {
+          "title": "호스팅 dev 스모크",
+          "pill": "선택, 수동",
+          "trigger": "필요할 때 수동으로 시작",
+          "where": "호스팅 dev, 읽기 전용"
+        }
+      },
+      "jobs": {
+        "checks": "커밋 검사",
+        "affected": "영향받는 테스트",
+        "heavy": "무거운 작업",
+        "unit": "단위 테스트",
+        "static": "정적 검사",
+        "postgres": "PostgreSQL 테스트",
+        "browser": "Playwright Chromium, 모의 API",
+        "upload": "업로드",
+        "ask": "Ask 인용",
+        "cleanup": "정리",
+        "smoke": "읽기 전용 스모크"
+      }
+    },
+    "observed": {
+      "title": "관측된 활동",
+      "hint": "머신과 러너별 합계입니다. 위의 단계별로 작업을 구분할 수 없습니다.",
+      "local": "로컬 머신 · 최근 24시간",
+      "runners_24h": "러너 · 최근 24시간",
+      "runners_7d": "러너 · 최근 7일",
+      "machine": "머신",
+      "runner": "러너",
+      "jobs": "작업",
+      "time": "시간",
+      "non_pass": "미통과",
+      "cost": "비용",
+      "runner_blacksmith": "Blacksmith · {{cpu}} vCPU · {{os}}",
+      "runner_github": "GitHub 호스팅 · {{os}}",
+      "runner_arm": "{{name}} · Arm"
+    },
     "review_title": "최신 에이전트 평가",
     "no_review": "아직 평가가 없습니다.",
-    "limits_title": "데이터 출처 제한",
+    "limits_title": "데이터 출처 제한 및 참고",
     "limits": {
       "price": "비용은 Blacksmith 정가 기준 추정치이며 청구서 금액이 아닙니다.",
       "overlap": "실패, 취소, 재실행 비용은 서로 겹치므로 합계와 일치하지 않습니다.",

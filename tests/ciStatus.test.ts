@@ -10,7 +10,9 @@ import {
   CI_STALE_MS,
   ciAttention,
   defaultRunFilter,
+  describeRunner,
   filterRuns,
+  groupLocations,
   compareValues,
   isCiStale,
   orderRuns,
@@ -683,7 +685,7 @@ describe('CI status view review fixes', () => {
       ],
     });
     const runnerSection = (markup: string) =>
-      markup.slice(markup.indexOf('Blacksmith runners'), markup.indexOf('Job locations'));
+      markup.slice(markup.indexOf('Runners'), markup.indexOf('<h2>Last 24 hours</h2>'));
     expect(runnerSection(render({ snapshot: withPrevious }))).toContain('+100%');
     const missing = runnerSection(render());
     expect(missing).toContain('No previous data');
@@ -696,5 +698,165 @@ describe('CI status view review fixes', () => {
     expect(markup).toContain('2 non-pass');
     expect(markup).toContain('deliberate red tests, timeouts and cancellations');
     expect(markup).not.toContain('2 failed');
+  });
+});
+
+const REAL_LOCATIONS = [
+  { name: 'Commit and push', where: 'Developer checkout', when: 'Every commit and push' },
+  { name: 'Affected tests', where: 'Checkout or eligible Linux worker', when: 'Before push' },
+  { name: 'Heavy work', where: 'Eligible Linux worker', when: 'Long local jobs' },
+  {
+    name: 'Platform PR and development',
+    where: 'GitHub Actions on Blacksmith',
+    when: 'Pull requests and development',
+  },
+  {
+    name: 'Pipelines PR and development',
+    where: 'GitHub Actions on GitHub-hosted runners',
+    when: 'Pull requests and development',
+  },
+  { name: 'PostgreSQL', where: 'Service-backed PostgreSQL job', when: 'Full CI only' },
+  {
+    name: 'Platform browser gate',
+    where: 'Playwright Chromium on Blacksmith 8 vCPU',
+    when: 'Full CI only',
+  },
+  { name: 'Hosted-dev smoke', where: 'Hosted dev, read-only', when: 'Manual' },
+  {
+    name: 'AI Brain release rehearsal',
+    where: 'Isolated browser on the deployed build',
+    when: 'Release candidates',
+  },
+  { name: 'Cost coverage', where: 'Blacksmith and GitHub runners', when: 'Every window' },
+];
+
+describe('CI job routing', () => {
+  test('groups reported locations into flow steps, keeps unknown entries and drops duplicates', () => {
+    const { reported, groups } = groupLocations([
+      ...REAL_LOCATIONS,
+      { name: 'Nightly fuzzing', where: 'Somewhere new', when: '' },
+      { name: '  postgresql ', where: 'Service-backed PostgreSQL job', when: 'Full CI only' },
+    ]);
+    expect(reported).toBe(true);
+    const names = (key: keyof typeof groups) => groups[key].map((item) => item.name);
+    expect(names('local')).toEqual(['Commit and push', 'Affected tests', 'Heavy work']);
+    expect(names('pr')).toEqual(['Platform PR and development', 'Pipelines PR and development']);
+    expect(names('full')).toEqual(['PostgreSQL', 'Platform browser gate']);
+    expect(names('release')).toEqual(['AI Brain release rehearsal']);
+    expect(names('manual')).toEqual(['Hosted-dev smoke']);
+    expect(names('coverage')).toEqual(['Cost coverage']);
+    expect(names('other')).toEqual(['Nightly fuzzing']);
+  });
+
+  test('reports missing or empty routing as not reported', () => {
+    expect(groupLocations(undefined).reported).toBe(false);
+    expect(groupLocations([]).reported).toBe(false);
+    expect(Object.values(groupLocations(undefined).groups).flat()).toEqual([]);
+  });
+
+  test('describes runner labels in plain terms and leaves unknown labels alone', () => {
+    expect(describeRunner('blacksmith-4vcpu-ubuntu-2404')).toEqual({
+      kind: 'blacksmith',
+      cpu: 4,
+      os: 'Ubuntu 24.04',
+      arm: false,
+    });
+    expect(describeRunner('blacksmith-8vcpu-ubuntu-2204-arm')).toEqual({
+      kind: 'blacksmith',
+      cpu: 8,
+      os: 'Ubuntu 22.04',
+      arm: true,
+    });
+    expect(describeRunner('ubuntu-latest')).toEqual({ kind: 'github', os: 'Ubuntu', arm: false });
+    expect(describeRunner('ubuntu-24.04-arm')).toEqual({
+      kind: 'github',
+      os: 'Ubuntu 24.04',
+      arm: true,
+    });
+    expect(describeRunner('my-self-hosted')).toEqual({ kind: 'unknown' });
+  });
+});
+
+describe('CI job flow view', () => {
+  const realSnapshot = (extra: Record<string, unknown> = {}) =>
+    parseCiSnapshot({ ...structuredClone(fixture), locations: REAL_LOCATIONS, ...extra });
+  const render = (props: Partial<Parameters<typeof CiStatusView>[0]> = {}) =>
+    renderToStaticMarkup(
+      createElement(CiStatusView, {
+        snapshot: realSnapshot(),
+        now: NOW,
+        range: '24h',
+        onRangeChange: () => {},
+        ...props,
+      })
+    );
+  const between = (markup: string, from: string, to: string) =>
+    markup.slice(markup.indexOf(from), markup.indexOf(to, markup.indexOf(from) + 1));
+
+  test('shows the job flow after the runs and before spend', async () => {
+    await i18n.changeLanguage('en');
+    const markup = render();
+    const flow = markup.indexOf('How jobs flow');
+    expect(flow).toBeGreaterThan(markup.indexOf('Sampled runs'));
+    expect(flow).toBeLessThan(markup.indexOf('Last 24 hours'));
+    expect(markup).not.toContain('Where jobs run');
+    for (const step of ['Before push', 'Pull request and development', 'Release']) {
+      expect(markup).toContain(step);
+    }
+    expect(markup).toContain('Full CI');
+    expect(markup).toContain('Only when needed');
+    expect(markup).toContain('Optional, manual');
+    expect(markup.match(/<ol[ >]/g)).toHaveLength(1);
+  });
+
+  test('puts each exact route behind its own step disclosure without duplication', async () => {
+    await i18n.changeLanguage('en');
+    const markup = render();
+    const release = between(markup, 'data-step="release"', '</li>');
+    expect(release).toContain('<details');
+    expect(release).toContain('AI Brain release rehearsal');
+    expect(release).toContain('Isolated browser on the deployed build');
+    expect(release).toContain('Release candidates');
+    expect(markup.split('Playwright Chromium on Blacksmith 8 vCPU')).toHaveLength(2);
+    expect(between(markup, 'data-step="local"', '</li>')).toContain('Heavy work');
+    expect(markup).toContain('Cost coverage');
+  });
+
+  test('keeps unknown routes and says when routing detail is missing', async () => {
+    await i18n.changeLanguage('en');
+    const unknown = render({
+      snapshot: realSnapshot({
+        locations: [{ name: 'Nightly fuzzing', where: 'Somewhere new', when: 'Nightly' }],
+      }),
+    });
+    expect(unknown).toContain('Other reported routes');
+    expect(unknown).toContain('Somewhere new');
+    const missing = render({ snapshot: realSnapshot({ locations: undefined }) });
+    expect(missing).toContain('How jobs flow');
+    expect(missing).toContain('The collector did not report exact routing');
+    expect(missing).not.toContain('Other reported routes');
+  });
+
+  test('separates observed activity from typical routing with readable runner names', async () => {
+    await i18n.changeLanguage('en');
+    const markup = render();
+    const observed = between(markup, 'Observed activity', 'Last 24 hours</h2>');
+    expect(observed).toContain('cannot attribute');
+    expect(observed).toContain('Local machines');
+    expect(observed).toContain('build-vm');
+    expect(observed).toContain('2 non-pass');
+    expect(observed).toContain('Blacksmith · 4 vCPU · Ubuntu 24.04');
+    expect(observed).toContain('<code>blacksmith-4vcpu-ubuntu-2404</code>');
+    expect(observed).toContain('$8.00');
+    expect(observed).toContain('No previous data');
+    expect(observed).toContain('Not reported');
+  });
+
+  test('collapses source limits but keeps collector errors visible', async () => {
+    await i18n.changeLanguage('en');
+    const markup = render({ snapshot: realSnapshot({ errors: ['GitHub rate limited'] }) });
+    expect(markup).toMatch(/<details[^>]*><summary[^>]*>Source limits and notes/);
+    expect(markup).not.toContain('<details open');
+    expect(markup.indexOf('GitHub rate limited')).toBeLessThan(markup.indexOf('How jobs flow'));
   });
 });
