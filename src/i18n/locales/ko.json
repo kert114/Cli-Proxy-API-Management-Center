@@ -197,7 +197,6 @@
     "thread": "스레드",
     "thread_id": "…{{id}}",
     "thread_untitled": "제목 없음",
-    "thread_unknown": "알 수 없음",
     "open_thread": "T3 Code에서 스레드 {{title}} 열기"
   },
   "dashboard": {

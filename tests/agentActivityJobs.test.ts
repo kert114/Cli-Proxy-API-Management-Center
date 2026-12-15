@@ -121,7 +121,14 @@ test('shows the owning thread, command detail and time in state for each job', (
   expect(markup).toContain('>…e488ed1</span>');
   expect(markup).not.toContain(NESTED_ID);
   // A job without any thread says so instead of leaving a gap.
-  expect(markup).toContain('>Unknown</span>');
+  expect(markup).toContain('>Unavailable</span>');
+});
+
+test('links a thread that has a URL but no title or ID', () => {
+  const host = hostWith([{ job_id: 'run-1', thread_url: 't3-thread://v2/sample/thread-9' }]);
+  const markup = renderToStaticMarkup(createElement(AgentActivityHostCard, { host }));
+  expect(markup).toContain('href="t3-thread://v2/sample/thread-9"');
+  expect(markup).toContain('>Untitled</a>');
 });
 
 test('marks job durations as of the last sample when the host is stale', () => {

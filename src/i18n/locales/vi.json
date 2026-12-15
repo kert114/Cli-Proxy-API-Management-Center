@@ -197,7 +197,6 @@
     "thread": "Luồng",
     "thread_id": "…{{id}}",
     "thread_untitled": "Không tên",
-    "thread_unknown": "Không rõ",
     "open_thread": "Mở luồng {{title}} trong T3 Code"
   },
   "dashboard": {

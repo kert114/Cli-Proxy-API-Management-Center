@@ -197,7 +197,6 @@
     "thread": "Thread",
     "thread_id": "…{{id}}",
     "thread_untitled": "Untitled",
-    "thread_unknown": "Unknown",
     "open_thread": "Open thread {{title}} in T3 Code"
   },
   "dashboard": {

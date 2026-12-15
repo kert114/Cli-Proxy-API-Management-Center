@@ -127,7 +127,7 @@ function JobItem({
           </a>
         ) : (
           <span className={styles.thread} title={threadName}>
-            {threadName ?? t('agent_activity.thread_unknown')}
+            {threadName ?? t('agent_activity.unavailable')}
           </span>
         )}
       </span>

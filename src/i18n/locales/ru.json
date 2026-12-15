@@ -198,7 +198,6 @@
     "thread": "Тред",
     "thread_id": "…{{id}}",
     "thread_untitled": "Без названия",
-    "thread_unknown": "Неизвестно",
     "open_thread": "Открыть тред {{title}} в T3 Code"
   },
   "dashboard": {
