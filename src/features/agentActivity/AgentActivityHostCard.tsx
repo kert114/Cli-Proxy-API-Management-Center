@@ -73,6 +73,45 @@ function MetricRow({
   );
 }
 
+function ThreadLine({
+  label,
+  title,
+  id,
+  url,
+}: {
+  label: string;
+  title?: string;
+  id?: string;
+  url?: string;
+}) {
+  const { t } = useTranslation();
+  const name =
+    title ??
+    (id
+      ? t('agent_activity.thread_id', { id: id.slice(-7) })
+      : url && t('agent_activity.thread_untitled'));
+
+  return (
+    <span className={styles.threadLine}>
+      <span className={styles.detail}>{label}</span>
+      {url && name ? (
+        <a
+          className={styles.thread}
+          href={url}
+          title={name}
+          aria-label={t('agent_activity.open_thread', { title: name })}
+        >
+          {name}
+        </a>
+      ) : (
+        <span className={styles.thread} title={name}>
+          {name ?? t('agent_activity.unavailable')}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function JobItem({
   job,
   status,
@@ -99,11 +138,6 @@ function JobItem({
   ]
     .filter(Boolean)
     .join(' · ');
-  const threadName =
-    job.threadTitle ??
-    (job.threadId
-      ? t('agent_activity.thread_id', { id: job.threadId.slice(-7) })
-      : job.threadUrl && t('agent_activity.thread_untitled'));
 
   return (
     <li>
@@ -114,23 +148,20 @@ function JobItem({
         </code>
       )}
       <span className={status === 'queued' ? styles.notice : styles.detail}>{meta}</span>
-      <span className={styles.threadLine}>
-        <span className={styles.detail}>{t('agent_activity.thread')}</span>
-        {job.threadUrl && threadName ? (
-          <a
-            className={styles.thread}
-            href={job.threadUrl}
-            title={threadName}
-            aria-label={t('agent_activity.open_thread', { title: threadName })}
-          >
-            {threadName}
-          </a>
-        ) : (
-          <span className={styles.thread} title={threadName}>
-            {threadName ?? t('agent_activity.unavailable')}
-          </span>
-        )}
-      </span>
+      <ThreadLine
+        label={t('agent_activity.thread')}
+        title={job.threadTitle}
+        id={job.threadId}
+        url={job.threadUrl}
+      />
+      {(job.rootThreadId || job.rootThreadUrl) && (
+        <ThreadLine
+          label={t('agent_activity.root_thread')}
+          title={job.rootThreadTitle}
+          id={job.rootThreadId}
+          url={job.rootThreadUrl}
+        />
+      )}
     </li>
   );
 }

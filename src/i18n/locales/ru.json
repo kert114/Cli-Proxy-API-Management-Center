@@ -198,6 +198,7 @@
       "light": "Лёгкая"
     },
     "thread": "Тред",
+    "root_thread": "Корневой тред",
     "thread_id": "…{{id}}",
     "thread_untitled": "Без названия",
     "open_thread": "Открыть тред {{title}} в T3 Code"

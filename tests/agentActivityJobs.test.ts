@@ -50,6 +50,9 @@ test('keeps only the named safe job fields and drops raw arguments', () => {
     threadTitle: 'Fix flaky retry test',
     threadUrl: 't3-thread://v2/sample/thread-1',
     threadId: 'thread-1',
+    rootThreadId: undefined,
+    rootThreadTitle: undefined,
+    rootThreadUrl: undefined,
     ageSeconds: 754.2,
   });
   expect(JSON.stringify(host)).not.toContain(CANARY);
@@ -73,6 +76,108 @@ test.each([
   const markup = renderToStaticMarkup(createElement(AgentActivityHostCard, { host }));
   expect(markup).not.toContain('href');
   expect(markup).toContain('Owner');
+});
+
+test.each([
+  'javascript:alert(1)',
+  'https://example.com/root',
+  't3-thread://v1/sample/root-1',
+  't3-thread://v2/sample root',
+])('ignores the unsafe or invalid top-level thread link %p', (rootUrl) => {
+  const host = hostWith([
+    {
+      job_id: 'run-1',
+      t3_thread_id: 'child-1',
+      root_thread_id: 'root-1',
+      root_thread_title: 'Root owner',
+      root_thread_url: rootUrl,
+    },
+  ]);
+  expect(host.jobs.running?.[0].rootThreadUrl).toBeUndefined();
+  const markup = renderToStaticMarkup(createElement(AgentActivityHostCard, { host }));
+  expect(markup).not.toContain('href');
+  expect(markup).toContain('>Root owner</span>');
+});
+
+const rootMarkup = (job: object) =>
+  renderToStaticMarkup(
+    createElement(AgentActivityHostCard, { host: hostWith([{ job_id: 'run-1', ...job }]) })
+  );
+
+test('shows the top-level thread beside the immediate thread of a nested job', () => {
+  const markup = rootMarkup({
+    thread_title: 'Fix retry test',
+    thread_url: 't3-thread://v2/sample/child-1',
+    t3_thread_id: 'child-1',
+    root_thread_id: 'root-1',
+    root_thread_title: 'Ship retry fix',
+    root_thread_url: 't3-thread://v2/sample/root-1',
+  });
+  expect(markup).toContain('>Thread</span>');
+  expect(markup).toContain('>Fix retry test</a>');
+  expect(markup).toContain('>Top-level thread</span>');
+  expect(markup).toContain('href="t3-thread://v2/sample/root-1"');
+  expect(markup).toContain('aria-label="Open thread Ship retry fix in T3 Code"');
+  expect(markup).toContain('>Ship retry fix</a>');
+  expect(markup.indexOf('>Thread<')).toBeLessThan(markup.indexOf('>Top-level thread<'));
+});
+
+test('names an untitled top-level thread by ID tail or as Untitled', () => {
+  const byId = rootMarkup({ t3_thread_id: 'child-1', root_thread_id: NESTED_ID });
+  expect(byId).toContain('>Top-level thread</span>');
+  expect(byId).toContain('>…e488ed1</span>');
+  expect(byId).not.toContain(NESTED_ID);
+
+  const byUrl = rootMarkup({
+    thread_url: 't3-thread://v2/sample/child-1',
+    root_thread_url: 't3-thread://v2/sample/root-9',
+  });
+  expect(byUrl).toContain('href="t3-thread://v2/sample/root-9"');
+  expect(byUrl).toContain('>Untitled</a>');
+});
+
+test('shows a matching title when the top-level thread ID differs', () => {
+  const markup = rootMarkup({
+    thread_title: 'Same name',
+    t3_thread_id: 'child-1',
+    root_thread_id: 'root-1',
+    root_thread_title: 'Same name',
+  });
+  expect(markup).toContain('>Top-level thread</span>');
+});
+
+test.each([
+  [
+    'a direct job whose root ID is its own thread',
+    {
+      t3_thread_id: 'thread-1',
+      root_thread_id: 'thread-1',
+      root_thread_title: 'Owner',
+    },
+  ],
+  [
+    'a direct job whose root URL is its own thread',
+    {
+      thread_url: 't3-thread://v2/sample/thread-1',
+      root_thread_url: 't3-thread://v2/sample/thread-1',
+    },
+  ],
+  [
+    'a direct job whose root ID matches but URL is absent',
+    {
+      t3_thread_id: 'thread-1',
+      thread_url: 't3-thread://v2/sample/thread-1',
+      root_thread_id: 'thread-1',
+    },
+  ],
+  ['a legacy job without root fields', { t3_thread_id: 'thread-1' }],
+  ['a root with only a title', { t3_thread_id: 'thread-1', root_thread_title: 'Guess' }],
+  ['a root with only an unsafe URL', { root_thread_url: 'javascript:alert(1)' }],
+])('adds no top-level thread row for %s', (_, job) => {
+  const host = hostWith([{ job_id: 'run-1', ...job }]);
+  expect(host.jobs.running?.[0].rootThreadId).toBeUndefined();
+  expect(host.jobs.running?.[0].rootThreadUrl).toBeUndefined();
+  expect(rootMarkup(job)).not.toContain('Top-level thread');
 });
 
 test('ignores negative or non-numeric ages', () => {

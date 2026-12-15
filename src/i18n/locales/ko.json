@@ -197,6 +197,7 @@
       "light": "가벼움"
     },
     "thread": "스레드",
+    "root_thread": "최상위 스레드",
     "thread_id": "…{{id}}",
     "thread_untitled": "제목 없음",
     "open_thread": "T3 Code에서 스레드 {{title}} 열기"

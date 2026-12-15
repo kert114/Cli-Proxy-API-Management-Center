@@ -197,6 +197,7 @@
       "light": "Nhẹ"
     },
     "thread": "Luồng",
+    "root_thread": "Luồng gốc",
     "thread_id": "…{{id}}",
     "thread_untitled": "Không tên",
     "open_thread": "Mở luồng {{title}} trong T3 Code"

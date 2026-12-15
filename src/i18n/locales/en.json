@@ -197,6 +197,7 @@
       "light": "Light"
     },
     "thread": "Thread",
+    "root_thread": "Top-level thread",
     "thread_id": "…{{id}}",
     "thread_untitled": "Untitled",
     "open_thread": "Open thread {{title}} in T3 Code"
