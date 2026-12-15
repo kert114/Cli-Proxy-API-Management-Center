@@ -271,16 +271,86 @@
     "jobs_count": "{{value}} công việc",
     "non_pass_count": "{{value}} không đạt",
     "non_pass_hint": "Số không đạt gồm các bài kiểm thử cố ý đỏ, hết thời gian và bị hủy; đây không phải lỗi CI.",
-    "where_title": "Nơi công việc chạy",
-    "where_hint": "Số liệu cục bộ trong 24 giờ qua",
-    "local_title": "Lượt chạy cục bộ",
     "no_local": "Chưa có lượt chạy cục bộ được báo cáo.",
-    "runners_title": "Runner Blacksmith",
     "no_runners": "Không có phân tích runner cho khoảng này.",
-    "locations_title": "Vị trí công việc",
+    "flow": {
+      "title": "Luồng chạy job",
+      "hint": "Lộ trình điển hình cho một thay đổi. Mở từng bước để xem định tuyến chính xác.",
+      "runs": "Chạy gì",
+      "where": "Ở đâu",
+      "when": "Khi nào",
+      "label": "Nhãn",
+      "exact": "Định tuyến chính xác ({{value}})",
+      "other": "Các tuyến khác được báo cáo ({{value}})",
+      "no_exact": "Bước này chưa có định tuyến chính xác được báo cáo.",
+      "not_reported": "Bộ thu thập không báo cáo định tuyến chính xác, nên chỉ hiển thị lộ trình điển hình.",
+      "branch_of_pr": "Nhánh của bước 2",
+      "branch_note": "Nhánh của bước 2. Bản phát hành không chờ nhánh này trừ khi nó bắt buộc.",
+      "steps": {
+        "local": {
+          "title": "Trước khi push",
+          "trigger": "Git hook chạy khi bạn commit hoặc push",
+          "where": "Git hook chạy trong bản checkout của bạn. Các bài kiểm thử phù hợp có thể chuyển sang máy Linux vm1 hoặc vm2."
+        },
+        "pr": {
+          "title": "Pull request và development",
+          "trigger": "Khi mở pull request hoặc development được cập nhật",
+          "where": "GitHub Actions trên runner Blacksmith và GitHub"
+        },
+        "full": {
+          "title": "CI đầy đủ",
+          "pill": "Có điều kiện",
+          "trigger": "Thay đổi Platform rủi ro cao bắt buộc có nhãn full-ci. Bạn cũng có thể yêu cầu CI đầy đủ thủ công.",
+          "where": "GitHub Actions. Kiểm thử PostgreSQL chạy với dịch vụ PostgreSQL ở cả hai repo. Playwright Chromium chỉ chạy ở Platform, trên runner Blacksmith 8 vCPU với API giả lập."
+        },
+        "release": {
+          "title": "Diễn tập trước phát hành",
+          "trigger": "Bắt buộc trước khi đánh dấu bản ứng viên phát hành là sẵn sàng",
+          "where": "Trình duyệt cô lập trên hosted dev, ngoài GitHub Actions"
+        },
+        "manual": {
+          "title": "Smoke trên hosted dev",
+          "pill": "Tùy chọn, thủ công",
+          "trigger": "Lần chạy GitHub Actions thủ công, tùy chọn, trên Blacksmith, khởi động từ tab Actions",
+          "where": "Chạy với hosted dev. Đăng nhập và kiểm tra các trang; chỉ đọc."
+        }
+      },
+      "jobs": {
+        "checks": "Kiểm tra commit",
+        "affected": "Test bị ảnh hưởng",
+        "heavy": "Job nặng",
+        "unit": "Unit test",
+        "static": "Kiểm tra tĩnh",
+        "postgres": "Kiểm thử dịch vụ PostgreSQL · Platform và Pipelines",
+        "browser": "Kiểm thử Playwright Chromium · chỉ Platform",
+        "upload": "Tải lên",
+        "processed": "Chờ xử lý",
+        "ask": "Hỏi",
+        "open_source": "Mở nguồn được trích dẫn",
+        "cleanup": "Dọn dẹp",
+        "sign_in": "Đăng nhập",
+        "pages": "Kiểm tra trang"
+      }
+    },
+    "observed": {
+      "title": "Hoạt động ghi nhận",
+      "hint": "Tổng theo máy và runner. Không thể gán job cho một bước ở trên.",
+      "local": "Máy cục bộ · 24 giờ qua",
+      "runners_24h": "Runner · 24 giờ qua",
+      "runners_7d": "Runner · 7 ngày qua",
+      "machine": "Máy",
+      "runner": "Runner",
+      "jobs": "Job",
+      "time": "Thời gian",
+      "non_pass": "Không đạt",
+      "cost": "Chi phí",
+      "runner_blacksmith": "Blacksmith · {{cpu}} vCPU · {{os}}",
+      "runner_github": "GitHub-hosted · {{os}}",
+      "runner_arm": "{{name}} · Arm"
+    },
     "review_title": "Đánh giá mới nhất của tác nhân",
     "no_review": "Chưa có đánh giá.",
-    "limits_title": "Giới hạn nguồn dữ liệu",
+    "limits_title": "Giới hạn nguồn dữ liệu và ghi chú",
     "limits": {
       "price": "Chi phí là ước tính theo giá niêm yết Blacksmith, không phải hóa đơn.",
       "overlap": "Chi phí thất bại, hủy và chạy lại chồng lấn nên không cộng thành tổng.",

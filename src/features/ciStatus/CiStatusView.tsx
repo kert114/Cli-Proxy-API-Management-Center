@@ -1,17 +1,15 @@
 import { useState, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconExternalLink, IconRefreshCw } from '@/components/ui/icons';
 import { Sparkline } from '@/features/dashboard/components/Sparkline';
 import pageStyles from '@/features/dashboard/WorkDashboard.module.scss';
 import type { CiRun, CiSnapshot, CiWindow } from '@/services/api/ciStatus';
-import { formatRelativeInstant } from '@/utils/quota/relativeTime';
 import {
   ciAttention,
-  compareValues,
   defaultRunFilter,
   filterRuns,
+  groupLocations,
   isCiStale,
   isRunActive,
   isRunFailed,
@@ -20,11 +18,15 @@ import {
   type CiRange,
   type CiRunFilter,
 } from './ciStatusLogic';
+import { JobFlow, ObservedActivity } from './CiJobFlow';
+import { Delta, Section, Time, type Tone } from './CiStatusParts';
+import { useFormatters } from './useCiFormatters';
 import styles from './CiStatusPage.module.scss';
 
 const RUN_PAGE = 6;
 const RUN_FILTERS = ['failed', 'active', 'latest'] as const;
 const COST_LIMIT = 8;
+const LIMIT_KEYS = ['price', 'overlap', 'changes', 'runs', 'local', 'cadence'] as const;
 
 export interface CiStatusViewProps {
   snapshot?: CiSnapshot;
@@ -34,110 +36,6 @@ export interface CiStatusViewProps {
   error?: string;
   loading?: boolean;
   onRefresh?: () => void;
-}
-
-type Tone = 'good' | 'bad' | 'neutral';
-
-function useFormatters() {
-  const { t, i18n } = useTranslation();
-  const locale = i18n.resolvedLanguage ?? i18n.language;
-  const missing = t('ci_status.not_reported');
-  const money = (value: number | null | undefined) =>
-    value == null
-      ? missing
-      : new Intl.NumberFormat(locale, {
-          style: 'currency',
-          currency: 'USD',
-          maximumFractionDigits: 2,
-        }).format(value);
-  const count = (value: number | null | undefined) =>
-    value == null ? missing : new Intl.NumberFormat(locale).format(value);
-  const unit = (value: number, name: 'second' | 'minute' | 'hour') =>
-    new Intl.NumberFormat(locale, {
-      style: 'unit',
-      unit: name,
-      unitDisplay: 'short',
-      maximumFractionDigits: name === 'hour' ? 1 : 0,
-    }).format(value);
-  const seconds = (value: number | null | undefined) =>
-    value == null
-      ? missing
-      : value < 60
-        ? unit(value, 'second')
-        : value < 3600
-          ? unit(Math.round(value / 60), 'minute')
-          : unit(value / 3600, 'hour');
-  const minutes = (value: number | null | undefined) =>
-    value == null ? missing : seconds(value * 60);
-  const absolute = (ms: number) =>
-    new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(ms);
-  const relative = (ms: number, now: number) => formatRelativeInstant(ms, now, locale);
-  return { t, locale, money, count, seconds, minutes, absolute, relative, missing };
-}
-
-function Time({ ms, now }: { ms?: number; now: number }) {
-  const { absolute, relative, missing } = useFormatters();
-  if (ms === undefined) return <span>{missing}</span>;
-  return (
-    <time dateTime={new Date(ms).toISOString()} title={absolute(ms)}>
-      {relative(ms, now)}
-    </time>
-  );
-}
-
-function Delta({
-  current,
-  previous,
-  format,
-  label,
-}: {
-  current: number | null | undefined;
-  previous: number | null | undefined;
-  format: (value: number) => string;
-  label: string;
-}) {
-  const { t } = useFormatters();
-  const comparison = compareValues(current, previous);
-  if (!comparison) return <span className={styles.delta}>{t('ci_status.no_comparison')}</span>;
-  const { delta, percent } = comparison;
-  const sign = delta > 0 ? '+' : delta < 0 ? '−' : '';
-  const value =
-    delta === 0
-      ? t('ci_status.no_change')
-      : percent !== null
-        ? `${sign}${Math.abs(percent)}%`
-        : `${sign}${format(Math.abs(delta))}`;
-  return (
-    <span
-      className={styles.delta}
-      data-tone={delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat'}
-      title={label}
-    >
-      {value} <span className={styles.muted}>{label}</span>
-    </span>
-  );
-}
-
-function Section({
-  title,
-  hint,
-  children,
-  className,
-}: {
-  title: string;
-  hint?: ReactNode;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <section className={[styles.panel, className].filter(Boolean).join(' ')}>
-      <div className={styles.panelHeading}>
-        <h2>{title}</h2>
-        {hint && <p>{hint}</p>}
-      </div>
-      {children}
-    </section>
-  );
 }
 
 function runTone(run: CiRun): Tone | 'active' {
@@ -363,7 +261,7 @@ export function CiStatusView({
   loading = false,
   onRefresh,
 }: CiStatusViewProps) {
-  const { t, money, count, seconds, absolute, relative } = useFormatters();
+  const { t, money, count, absolute, relative } = useFormatters();
   const failed = error !== undefined;
   const message = error || t('ci_status.unknown_error');
   const pair = snapshot ? windowPair(snapshot, range) : { current: undefined, previous: undefined };
@@ -374,6 +272,7 @@ export function CiStatusView({
   const repoChanges = new Map(pair.current?.repos.map((repo) => [repo.name, repo.changes]));
   const runners = pair.current?.runners;
   const previousRunners = pair.previous?.runners;
+  const routing = groupLocations(snapshot?.locations);
   const headline =
     attention.tone === 'clear' || attention.tone === 'partial' || attention.tone === 'unavailable'
       ? t(`ci_status.attention.${attention.tone}`)
@@ -494,6 +393,17 @@ export function CiStatusView({
             <RunPanel runs={snapshot.runs} now={now} />
           </Section>
 
+          <JobFlow routing={routing} />
+
+          <ObservedActivity
+            local={snapshot.local}
+            runners={runners}
+            previousRunners={previousRunners}
+            coverage={routing.groups.coverage}
+            range={range}
+            previousLabel={previousLabel}
+          />
+
           <Section title={t(`ci_status.window_${range}`)} hint={t('ci_status.costs_hint')}>
             {pair.current ? (
               <>
@@ -550,82 +460,24 @@ export function CiStatusView({
             </Section>
           </div>
 
-          <Section title={t('ci_status.where_title')} hint={t('ci_status.where_hint')}>
-            <div className={styles.where}>
-              <div>
-                <h3>{t('ci_status.local_title')}</h3>
-                <p className={styles.note}>{t('ci_status.non_pass_hint')}</p>
-                {snapshot.local.length ? (
-                  <ul className={styles.facts}>
-                    {snapshot.local.map((host) => (
-                      <li key={host.host}>
-                        <strong>{host.host}</strong>
-                        <span>{t('ci_status.jobs_count', { value: count(host.jobs) })}</span>
-                        <span>{seconds(host.seconds)}</span>
-                        <span title={t('ci_status.non_pass_hint')}>
-                          {t('ci_status.non_pass_count', { value: count(host.failed) })}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className={styles.muted}>{t('ci_status.no_local')}</p>
-                )}
-              </div>
-              <div>
-                <h3>{t('ci_status.runners_title')}</h3>
-                {runners?.length ? (
-                  <ul className={styles.facts}>
-                    {runners.map((runner) => (
-                      <li key={runner.name}>
-                        <code title={runner.name}>{runner.name}</code>
-                        <span>{t('ci_status.jobs_count', { value: count(runner.jobs) })}</span>
-                        <span>{seconds(runner.minutes == null ? null : runner.minutes * 60)}</span>
-                        <span className={styles.runnerCost}>
-                          {money(runner.cost)}{' '}
-                          <Delta
-                            current={runner.cost}
-                            previous={
-                              previousRunners?.find((item) => item.name === runner.name)?.cost
-                            }
-                            format={money}
-                            label={previousLabel}
-                          />
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className={styles.muted}>{t('ci_status.no_runners')}</p>
-                )}
-              </div>
-              {snapshot.locations && snapshot.locations.length > 0 && (
-                <div className={styles.wide}>
-                  <h3>{t('ci_status.locations_title')}</h3>
-                  <ul className={styles.facts}>
-                    {snapshot.locations.map((location) => (
-                      <li key={`${location.name}-${location.where}`}>
-                        <strong>{location.name}</strong>
-                        <span>{location.where}</span>
-                        {location.when && <span className={styles.muted}>{location.when}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </Section>
-
-          <Section title={t('ci_status.limits_title')}>
-            <ul className={styles.limits}>
-              {(['price', 'overlap', 'changes', 'runs', 'local', 'cadence'] as const).map((key) => (
-                <li key={key}>{t(`ci_status.limits.${key}`)}</li>
-              ))}
-              {snapshot.notes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          </Section>
+          <section className={styles.panel}>
+            <details className={styles.limitsDisclosure}>
+              <summary>
+                {t('ci_status.limits_title')}{' '}
+                <span className={styles.muted}>
+                  ({count(LIMIT_KEYS.length + snapshot.notes.length)})
+                </span>
+              </summary>
+              <ul className={styles.limits}>
+                {LIMIT_KEYS.map((key) => (
+                  <li key={key}>{t(`ci_status.limits.${key}`)}</li>
+                ))}
+                {snapshot.notes.map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            </details>
+          </section>
         </>
       )}
     </div>

@@ -271,16 +271,86 @@
     "jobs_count": "{{value}} jobs",
     "non_pass_count": "{{value}} non-pass",
     "non_pass_hint": "Non-pass counts include deliberate red tests, timeouts and cancellations; they are not CI failures.",
-    "where_title": "Where jobs run",
-    "where_hint": "Local counts cover the last 24 hours",
-    "local_title": "Local executions",
     "no_local": "No local executions reported.",
-    "runners_title": "Blacksmith runners",
     "no_runners": "No runner breakdown for this window.",
-    "locations_title": "Job locations",
+    "flow": {
+      "title": "How jobs flow",
+      "hint": "Typical route for one change. Open a step for exact routing.",
+      "runs": "Runs",
+      "where": "Where",
+      "when": "When",
+      "label": "Label",
+      "exact": "Exact routing ({{value}})",
+      "other": "Other reported routes ({{value}})",
+      "no_exact": "No exact routing reported for this step.",
+      "not_reported": "The collector did not report exact routing, so only the typical route is shown.",
+      "branch_of_pr": "Branch of step 2",
+      "branch_note": "Branch of step 2. Release does not wait for it unless it is required.",
+      "steps": {
+        "local": {
+          "title": "Before push",
+          "trigger": "Git hooks run when you commit or push",
+          "where": "Git hooks run in your checkout. Eligible tests may move to the vm1 or vm2 Linux worker."
+        },
+        "pr": {
+          "title": "Pull request and development",
+          "trigger": "When a pull request opens or development updates",
+          "where": "GitHub Actions on Blacksmith and GitHub runners"
+        },
+        "full": {
+          "title": "Full CI",
+          "pill": "Conditional",
+          "trigger": "High-risk Platform changes require the full-ci label. You can also request full CI manually.",
+          "where": "GitHub Actions. PostgreSQL tests run against a PostgreSQL service in both repos. Playwright Chromium runs in Platform only, on a Blacksmith 8 vCPU runner against a mocked API."
+        },
+        "release": {
+          "title": "Pre-release rehearsal",
+          "trigger": "Required before marking a release candidate ready",
+          "where": "An isolated browser on hosted dev, outside GitHub Actions"
+        },
+        "manual": {
+          "title": "Hosted-dev smoke",
+          "pill": "Optional, manual",
+          "trigger": "Optional manual GitHub Actions run on Blacksmith, started from the Actions tab",
+          "where": "Runs against hosted dev. Signs in and checks pages; read-only."
+        }
+      },
+      "jobs": {
+        "checks": "Commit checks",
+        "affected": "Affected tests",
+        "heavy": "Heavy jobs",
+        "unit": "Unit tests",
+        "static": "Static checks",
+        "postgres": "PostgreSQL service tests · Platform and Pipelines",
+        "browser": "Playwright Chromium tests · Platform only",
+        "upload": "Upload",
+        "processed": "Wait for processing",
+        "ask": "Ask",
+        "open_source": "Open cited source",
+        "cleanup": "Cleanup",
+        "sign_in": "Sign in",
+        "pages": "Check pages"
+      }
+    },
+    "observed": {
+      "title": "Observed activity",
+      "hint": "Totals per machine and runner. They cannot attribute jobs to a step above.",
+      "local": "Local machines · last 24 hours",
+      "runners_24h": "Runners · last 24 hours",
+      "runners_7d": "Runners · last 7 days",
+      "machine": "Machine",
+      "runner": "Runner",
+      "jobs": "Jobs",
+      "time": "Time",
+      "non_pass": "Non-pass",
+      "cost": "Cost",
+      "runner_blacksmith": "Blacksmith · {{cpu}} vCPU · {{os}}",
+      "runner_github": "GitHub-hosted · {{os}}",
+      "runner_arm": "{{name}} · Arm"
+    },
     "review_title": "Latest agent assessment",
     "no_review": "No assessment yet.",
-    "limits_title": "Source limits",
+    "limits_title": "Source limits and notes",
     "limits": {
       "price": "Costs are estimates at Blacksmith list price, not invoice totals.",
       "overlap": "Failed, cancelled and rerun costs overlap, so they do not add up to the total.",

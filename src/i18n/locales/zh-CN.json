@@ -270,16 +270,86 @@
     "jobs_count": "{{value}} 个任务",
     "non_pass_count": "{{value}} 个未通过",
     "non_pass_hint": "未通过计数包括故意失败的测试、超时和取消；它们不是 CI 失败。",
-    "where_title": "任务运行位置",
-    "where_hint": "本地计数覆盖最近 24 小时",
-    "local_title": "本地执行",
     "no_local": "未报告本地执行。",
-    "runners_title": "Blacksmith 运行器",
     "no_runners": "此时间窗口没有运行器明细。",
-    "locations_title": "任务位置",
+    "flow": {
+      "title": "作业流程",
+      "hint": "一次变更的典型路径。展开步骤查看确切路由。",
+      "runs": "运行内容",
+      "where": "运行位置",
+      "when": "时机",
+      "label": "标签",
+      "exact": "确切路由（{{value}}）",
+      "other": "其他已报告路由（{{value}}）",
+      "no_exact": "此步骤未报告确切路由。",
+      "not_reported": "采集器未报告确切路由，因此仅显示典型路径。",
+      "branch_of_pr": "步骤 2 的分支",
+      "branch_note": "步骤 2 的分支。除非必须运行，发布不会等待它。",
+      "steps": {
+        "local": {
+          "title": "推送前",
+          "trigger": "提交或推送时运行 Git 钩子",
+          "where": "Git 钩子在你的本地检出中运行。符合条件的测试可能转到 vm1 或 vm2 Linux 工作机。"
+        },
+        "pr": {
+          "title": "拉取请求与 development",
+          "trigger": "拉取请求打开或 development 更新时",
+          "where": "GitHub Actions，运行于 Blacksmith 与 GitHub 运行器"
+        },
+        "full": {
+          "title": "完整 CI",
+          "pill": "按条件",
+          "trigger": "高风险 Platform 变更必须添加 full-ci 标签。你也可以手动请求完整 CI。",
+          "where": "GitHub Actions。PostgreSQL 测试在两个仓库中针对 PostgreSQL 服务运行。Playwright Chromium 只在 Platform 中运行，使用 Blacksmith 8 vCPU 运行器和模拟 API。"
+        },
+        "release": {
+          "title": "发布前演练",
+          "trigger": "将候选版本标记为就绪前必须完成",
+          "where": "托管开发环境上的隔离浏览器，在 GitHub Actions 之外"
+        },
+        "manual": {
+          "title": "托管开发环境冒烟测试",
+          "pill": "可选，手动",
+          "trigger": "可选，在 Actions 页面手动启动，在 Blacksmith 上运行的 GitHub Actions",
+          "where": "针对托管开发环境运行。登录并检查页面；只读。"
+        }
+      },
+      "jobs": {
+        "checks": "提交检查",
+        "affected": "受影响测试",
+        "heavy": "重型作业",
+        "unit": "单元测试",
+        "static": "静态检查",
+        "postgres": "PostgreSQL 服务测试 · Platform 和 Pipelines",
+        "browser": "Playwright Chromium 测试 · 仅 Platform",
+        "upload": "上传",
+        "processed": "等待处理",
+        "ask": "提问",
+        "open_source": "打开引用来源",
+        "cleanup": "清理",
+        "sign_in": "登录",
+        "pages": "检查页面"
+      }
+    },
+    "observed": {
+      "title": "实际活动",
+      "hint": "按机器和运行器汇总。无法将作业归属到上面的某个步骤。",
+      "local": "本地机器 · 最近 24 小时",
+      "runners_24h": "运行器 · 最近 24 小时",
+      "runners_7d": "运行器 · 最近 7 天",
+      "machine": "机器",
+      "runner": "运行器",
+      "jobs": "作业",
+      "time": "时长",
+      "non_pass": "未通过",
+      "cost": "成本",
+      "runner_blacksmith": "Blacksmith · {{cpu}} vCPU · {{os}}",
+      "runner_github": "GitHub 托管 · {{os}}",
+      "runner_arm": "{{name}} · Arm"
+    },
     "review_title": "最新智能体评估",
     "no_review": "暂无评估。",
-    "limits_title": "数据来源限制",
+    "limits_title": "数据来源限制与说明",
     "limits": {
       "price": "成本为按 Blacksmith 标价的估算，并非账单金额。",
       "overlap": "失败、取消和重跑成本相互重叠，相加不等于总成本。",

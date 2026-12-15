@@ -1,4 +1,4 @@
-import type { CiRun, CiSnapshot, CiWindow } from '@/services/api/ciStatus';
+import type { CiLocation, CiRun, CiSnapshot, CiWindow } from '@/services/api/ciStatus';
 
 export const CI_POLL_MS = 60_000;
 export const CI_STALE_MS = 30 * 60_000;
@@ -90,6 +90,84 @@ export function trendPoints(current?: CiWindow, previous?: CiWindow) {
     byDate.set(point.date, (byDate.get(point.date) ?? 0) + point.cost);
   }
   return [...byDate].sort(([a], [b]) => a.localeCompare(b)).map(([date, cost]) => ({ date, cost }));
+}
+
+export type CiRouteStage = 'local' | 'pr' | 'full' | 'release' | 'manual' | 'coverage';
+export type CiRouteGroup = CiRouteStage | 'other';
+
+const ROUTE_STAGES = new Map<string, CiRouteStage>([
+  ['commit and push', 'local'],
+  ['affected tests', 'local'],
+  ['heavy work', 'local'],
+  ['platform pr and development', 'pr'],
+  ['pipelines pr and development', 'pr'],
+  ['postgresql', 'full'],
+  ['platform browser gate', 'full'],
+  ['ai brain release rehearsal', 'release'],
+  ['hosted-dev smoke', 'manual'],
+  ['cost coverage', 'coverage'],
+]);
+
+const routeKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * Sorts the collector's reported job locations into the flow chart's steps. Names the page does
+ * not recognise land in `other` so new routes stay visible; exact repeats are shown once.
+ */
+export function groupLocations(locations: CiLocation[] | undefined) {
+  const groups: Record<CiRouteGroup, CiLocation[]> = {
+    local: [],
+    pr: [],
+    full: [],
+    release: [],
+    manual: [],
+    coverage: [],
+    other: [],
+  };
+  const seen = new Set<string>();
+  for (const location of locations ?? []) {
+    const key = routeKey(location.name);
+    const id = JSON.stringify([key, location.where.trim(), location.when.trim()]);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    groups[ROUTE_STAGES.get(key) ?? 'other'].push(location);
+  }
+  return { reported: seen.size > 0, groups };
+}
+
+export type CiRunnerDescription =
+  | { kind: 'blacksmith'; cpu: number; os: string; arm: boolean }
+  | { kind: 'github'; os: string; arm: boolean }
+  | { kind: 'unknown' };
+
+const OS_NAMES: Record<string, string> = { ubuntu: 'Ubuntu', windows: 'Windows', macos: 'macOS' };
+
+function osLabel(family: string, version: string) {
+  const name = OS_NAMES[family];
+  if (version === 'latest') return name;
+  const dotted =
+    family === 'ubuntu' && /^\d{4}$/.test(version) ? version.replace(/^(\d\d)/, '$1.') : version;
+  return `${name} ${dotted}`;
+}
+
+/** Turns runner labels such as `blacksmith-4vcpu-ubuntu-2404` into readable parts. */
+export function describeRunner(name: string): CiRunnerDescription {
+  const blacksmith = /^blacksmith-(\d+)vcpu-(ubuntu|windows|macos)-([\d.]+)(-arm)?$/i.exec(name);
+  if (blacksmith) {
+    const [, cpu, family, version, arm] = blacksmith;
+    return {
+      kind: 'blacksmith',
+      cpu: Number(cpu),
+      os: osLabel(family.toLowerCase(), version),
+      arm: Boolean(arm),
+    };
+  }
+  const github = /^(ubuntu|windows|macos)-(latest|[\d.]+)(-arm)?$/i.exec(name);
+  if (github) {
+    const [, family, version, arm] = github;
+    return { kind: 'github', os: osLabel(family.toLowerCase(), version), arm: Boolean(arm) };
+  }
+  return { kind: 'unknown' };
 }
 
 type TimerId = ReturnType<typeof setTimeout> | number;
