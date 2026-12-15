@@ -19,6 +19,7 @@ import { MainRoutes } from '@/router/MainRoutes';
 import { authFilesApi, pluginsApi } from '@/services/api';
 import {
   IconBot,
+  IconCheckCircle2,
   IconSidebarAuthFiles,
   IconSidebarConfig,
   IconSidebarDashboard,
@@ -62,6 +63,7 @@ const sidebarIcons: Record<string, ReactNode> = {
   oauth: <IconSidebarOauth size={18} />,
   quota: <IconSidebarQuota size={18} />,
   agentActivity: <IconBot size={18} />,
+  ciStatus: <IconCheckCircle2 size={18} />,
   plugins: <IconSidebarPlugins size={18} />,
   pluginStore: <IconSidebarStore size={18} />,
   config: <IconSidebarConfig size={18} />,
@@ -664,6 +666,12 @@ export function MainLayout() {
           labelKey: 'nav.agent_activity',
           metaKey: 'nav_meta.agent_activity',
           icon: sidebarIcons.agentActivity,
+        },
+        {
+          path: '/ci',
+          labelKey: 'nav.ci_status',
+          metaKey: 'nav_meta.ci_status',
+          icon: sidebarIcons.ciStatus,
         },
         {
           path: '/logs',
