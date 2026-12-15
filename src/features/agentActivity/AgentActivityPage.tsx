@@ -149,6 +149,7 @@ function AgentActivityView({ revision, local }: { revision: number; local: boole
               key={host.name}
               host={host}
               receivedAt={sample.updatedAt}
+              elapsedSinceSample={failure ? failure.checkedAt - sample.receivedAt : 0}
               sampleStale={!!failure}
             />
           ))}

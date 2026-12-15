@@ -138,11 +138,13 @@ function JobItem({
 export function AgentActivityHostCard({
   host,
   receivedAt,
+  elapsedSinceSample = 0,
   sampleStale = false,
 }: {
   host: ActivityHost;
   /** Wall-clock time the snapshot arrived, used to age a stale host's sample. */
   receivedAt?: number;
+  elapsedSinceSample?: number;
   /** The page's refreshes are failing, so every value is from the last good sample. */
   sampleStale?: boolean;
 }) {
@@ -201,7 +203,11 @@ export function AgentActivityHostCard({
           <p className={styles.notice}>
             {host.sampledAt !== undefined && receivedAt !== undefined
               ? t('agent_activity.stale_age', {
-                  age: formatRelativeInstant(host.sampledAt, receivedAt, i18n.resolvedLanguage),
+                  age: formatRelativeInstant(
+                    host.sampledAt,
+                    receivedAt + elapsedSinceSample,
+                    i18n.resolvedLanguage
+                  ),
                 })
               : t('agent_activity.stale')}
           </p>
@@ -256,7 +262,7 @@ export function AgentActivityHostCard({
                       key={job.id}
                       job={job}
                       status={job.status}
-                      asOfSample={host.stale || sampleStale}
+                      asOfSample={host.stale || host.unavailable || sampleStale}
                     />
                   ))}
                 </ul>

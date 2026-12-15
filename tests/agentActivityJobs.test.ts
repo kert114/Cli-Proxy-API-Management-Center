@@ -149,3 +149,22 @@ test('marks job durations as of the last sample when refreshes are failing', () 
   );
   expect(markup).toContain('Running for 1m at last sample');
 });
+
+test('ages a stale host through ten minutes of failed refreshes', () => {
+  const host = hostWith([], [], { stale: true });
+  const markup = renderToStaticMarkup(
+    createElement(AgentActivityHostCard, {
+      host,
+      receivedAt: 1795615503000,
+      elapsedSinceSample: 600_000,
+      sampleStale: true,
+    })
+  );
+  expect(markup).toContain('Stale · sampled 15 minutes ago');
+});
+
+test('marks retained jobs on unavailable hosts before the stale threshold', () => {
+  const host = hostWith([{ job_id: 'run', age_seconds: 3 }], [], { status: 'unavailable' });
+  const markup = renderToStaticMarkup(createElement(AgentActivityHostCard, { host }));
+  expect(markup).toContain('Running for 3s at last sample');
+});
