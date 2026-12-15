@@ -2,7 +2,14 @@ import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
 import { Meter } from '@/features/dashboard/components/Meter';
 import type { MeterTone } from '@/features/dashboard/utils';
-import { AGENT_STATES, type ActivityHost, type ActivityMetric } from '@/services/api/agentActivity';
+import {
+  AGENT_STATES,
+  type ActivityHost,
+  type ActivityJob,
+  type ActivityMetric,
+} from '@/services/api/agentActivity';
+import { formatRelativeInstant } from '@/utils/quota/relativeTime';
+import { formatElapsed } from './formatElapsed';
 import styles from './AgentActivityPage.module.scss';
 
 const METRICS = ['cpu', 'memory', 'swap', 'disk'] as const;
@@ -66,7 +73,79 @@ function MetricRow({
   );
 }
 
-export function AgentActivityHostCard({ host }: { host: ActivityHost }) {
+function JobItem({
+  job,
+  status,
+  asOfSample,
+}: {
+  job: ActivityJob;
+  status: 'queued' | 'running';
+  asOfSample: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const name = [job.label, job.repo].filter(Boolean).join(' · ') || t('agent_activity.unnamed_job');
+  const state =
+    job.ageSeconds === undefined
+      ? t(`agent_activity.agent_states.${status}`)
+      : t(`agent_activity.${status}_for`, {
+          duration: formatElapsed(job.ageSeconds, i18n.resolvedLanguage),
+        });
+  const meta = [
+    asOfSample && job.ageSeconds !== undefined
+      ? t('agent_activity.at_last_sample', { state })
+      : state,
+    job.waitReason,
+    job.kind && t(`agent_activity.job_kinds.${job.kind}`, { defaultValue: job.kind }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const threadName =
+    job.threadTitle ??
+    (job.threadId
+      ? t('agent_activity.thread_id', { id: job.threadId.slice(-7) })
+      : job.threadUrl && t('agent_activity.thread_untitled'));
+
+  return (
+    <li>
+      <strong>{name}</strong>
+      {job.detail && job.detail !== job.label && (
+        <code className={styles.command} title={job.detail}>
+          {job.detail}
+        </code>
+      )}
+      <span className={status === 'queued' ? styles.notice : styles.detail}>{meta}</span>
+      <span className={styles.threadLine}>
+        <span className={styles.detail}>{t('agent_activity.thread')}</span>
+        {job.threadUrl && threadName ? (
+          <a
+            className={styles.thread}
+            href={job.threadUrl}
+            title={threadName}
+            aria-label={t('agent_activity.open_thread', { title: threadName })}
+          >
+            {threadName}
+          </a>
+        ) : (
+          <span className={styles.thread} title={threadName}>
+            {threadName ?? t('agent_activity.thread_unknown')}
+          </span>
+        )}
+      </span>
+    </li>
+  );
+}
+
+export function AgentActivityHostCard({
+  host,
+  receivedAt,
+  sampleStale = false,
+}: {
+  host: ActivityHost;
+  /** Wall-clock time the snapshot arrived, used to age a stale host's sample. */
+  receivedAt?: number;
+  /** The page's refreshes are failing, so every value is from the last good sample. */
+  sampleStale?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const pressure = host.pressure?.memory;
   const memoryCritical =
@@ -118,7 +197,15 @@ export function AgentActivityHostCard({ host }: { host: ActivityHost }) {
       <Card title={<h2>{host.name}</h2>}>
         {hostDetails && <p className={styles.detail}>{hostDetails}</p>}
         {host.unavailable && <p className={styles.notice}>{available(host.reason)}</p>}
-        {host.stale && <p className={styles.notice}>{t('agent_activity.stale')}</p>}
+        {host.stale && (
+          <p className={styles.notice}>
+            {host.sampledAt !== undefined && receivedAt !== undefined
+              ? t('agent_activity.stale_age', {
+                  age: formatRelativeInstant(host.sampledAt, receivedAt, i18n.resolvedLanguage),
+                })
+              : t('agent_activity.stale')}
+          </p>
+        )}
         {host.hasSnapshot && (
           <>
             <dl className={styles.metrics}>
@@ -165,17 +252,12 @@ export function AgentActivityHostCard({ host }: { host: ActivityHost }) {
               {jobs.length > 0 && (
                 <ul className={styles.jobs}>
                   {jobs.map((job) => (
-                    <li key={job.id}>
-                      <strong>
-                        {[job.label, job.repo].filter(Boolean).join(' · ') ||
-                          t('agent_activity.unnamed_job')}
-                      </strong>
-                      <span className={job.status === 'queued' ? styles.notice : styles.detail}>
-                        {[t(`agent_activity.agent_states.${job.status}`), job.waitReason]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </li>
+                    <JobItem
+                      key={job.id}
+                      job={job}
+                      status={job.status}
+                      asOfSample={host.stale || sampleStale}
+                    />
                   ))}
                 </ul>
               )}

@@ -183,7 +183,21 @@
     },
     "jobs": "任务",
     "no_jobs": "没有运行或排队中的任务。",
-    "unnamed_job": "未命名任务"
+    "unnamed_job": "未命名任务",
+    "freshness": "更新于 {{time}} · 页面打开时每 {{seconds}} 秒刷新",
+    "stale_age": "已过期 · 采样于{{age}}",
+    "running_for": "已运行 {{duration}}",
+    "queued_for": "已等待 {{duration}}",
+    "at_last_sample": "{{state}}（截至上次采样）",
+    "job_kinds": {
+      "heavy": "重型",
+      "light": "轻型"
+    },
+    "thread": "线程",
+    "thread_id": "…{{id}}",
+    "thread_untitled": "未命名",
+    "thread_unknown": "未知",
+    "open_thread": "在 T3 Code 中打开线程 {{title}}"
   },
   "dashboard": {
     "hero_verdict_good": "运行平稳",

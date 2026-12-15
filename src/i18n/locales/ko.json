@@ -184,7 +184,21 @@
     },
     "jobs": "작업",
     "no_jobs": "실행 중이거나 대기열에 있는 작업이 없습니다.",
-    "unnamed_job": "이름 없는 작업"
+    "unnamed_job": "이름 없는 작업",
+    "freshness": "{{time}}에 업데이트됨 · 페이지가 열려 있는 동안 {{seconds}}초마다 새로 고침",
+    "stale_age": "오래됨 · {{age}} 샘플링",
+    "running_for": "{{duration}} 실행 중",
+    "queued_for": "{{duration}} 대기 중",
+    "at_last_sample": "{{state}} (마지막 샘플 기준)",
+    "job_kinds": {
+      "heavy": "무거움",
+      "light": "가벼움"
+    },
+    "thread": "스레드",
+    "thread_id": "…{{id}}",
+    "thread_untitled": "제목 없음",
+    "thread_unknown": "알 수 없음",
+    "open_thread": "T3 Code에서 스레드 {{title}} 열기"
   },
   "dashboard": {
     "hero_verdict_good": "모든 시스템 정상",

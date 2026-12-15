@@ -30,12 +30,23 @@ interface Pressure {
   memoryReason?: string;
 }
 
-interface ActivityJob {
+export interface ActivityJob {
   id: string;
   label?: string;
   repo?: string;
   waitReason?: string;
+  kind?: string;
+  /** Producer-sanitized command summary; raw arguments are never read. */
+  detail?: string;
+  threadTitle?: string;
+  threadUrl?: string;
+  threadId?: string;
+  /** Seconds running, or waiting since first queued, at sample time. */
+  ageSeconds?: number;
 }
+
+// T3 Code deep links only; anything else (javascript:, https:, other versions) is dropped.
+const THREAD_URL = /^t3-thread:\/\/v2\/[^\s\p{Cc}]+$/u;
 
 export interface ActivityHost {
   name: string;
@@ -107,8 +118,22 @@ function parseJobs(value: unknown): ActivityJob[] | undefined {
   const jobs = value.flatMap((item: unknown) => {
     const job = record(item);
     const id = str(job?.job_id);
+    const threadUrl = str(job?.thread_url);
     return id
-      ? [{ id, label: str(job?.label), repo: str(job?.repo), waitReason: str(job?.wait_reason) }]
+      ? [
+          {
+            id,
+            label: str(job?.label),
+            repo: str(job?.repo),
+            waitReason: str(job?.wait_reason),
+            kind: str(job?.kind),
+            detail: str(job?.detail),
+            threadTitle: str(job?.thread_title),
+            threadUrl: threadUrl && THREAD_URL.test(threadUrl) ? threadUrl : undefined,
+            threadId: str(job?.t3_thread_id),
+            ageSeconds: nonnegative(job?.age_seconds),
+          },
+        ]
       : [];
   });
   return jobs.length > 0 || value.length === 0 ? jobs : undefined;

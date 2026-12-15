@@ -24,7 +24,11 @@ function AgentActivityView({ revision, local }: { revision: number; local: boole
   const { t, i18n } = useTranslation();
   const layer = usePageTransitionLayer();
   const pollingEnabled = local && (layer?.isCurrentLayer ?? true);
-  const [sample, setSample] = useState<{ hosts: ActivityHost[]; receivedAt: number }>();
+  const [sample, setSample] = useState<{
+    hosts: ActivityHost[];
+    receivedAt: number;
+    updatedAt: number;
+  }>();
   const [failure, setFailure] = useState<{
     result: Exclude<ActivityResult, { status: 'ok' }>;
     checkedAt: number;
@@ -52,7 +56,7 @@ function AgentActivityView({ revision, local }: { revision: number; local: boole
         if (!isCurrent()) return;
         const checkedAt = performance.now();
         if (snapshot.status === 'ok') {
-          setSample({ hosts: snapshot.hosts, receivedAt: checkedAt });
+          setSample({ hosts: snapshot.hosts, receivedAt: checkedAt, updatedAt: Date.now() });
           setFailure(undefined);
         } else {
           setFailure({ result: snapshot, checkedAt });
@@ -126,13 +130,27 @@ function AgentActivityView({ revision, local }: { revision: number; local: boole
           />
         </div>
       )}
-      {relativeAge && (
+      {relativeAge ? (
         <p className={styles.notice}>{t('agent_activity.stale_refresh', { age: relativeAge })}</p>
+      ) : (
+        sample && (
+          <p className={styles.detail}>
+            {t('agent_activity.freshness', {
+              time: new Date(sample.updatedAt).toLocaleTimeString(i18n.language),
+              seconds: REFRESH_MS / 1000,
+            })}
+          </p>
+        )
       )}
       {sample && sample.hosts.length > 0 && (
         <div className={styles.hosts}>
           {sample.hosts.map((host) => (
-            <AgentActivityHostCard key={host.name} host={host} />
+            <AgentActivityHostCard
+              key={host.name}
+              host={host}
+              receivedAt={sample.updatedAt}
+              sampleStale={!!failure}
+            />
           ))}
         </div>
       )}

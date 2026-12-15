@@ -184,7 +184,21 @@
     },
     "jobs": "Jobs",
     "no_jobs": "No running or queued jobs.",
-    "unnamed_job": "Unnamed job"
+    "unnamed_job": "Unnamed job",
+    "freshness": "Updated {{time}} · refreshes every {{seconds}} s while this page is open",
+    "stale_age": "Stale · sampled {{age}}",
+    "running_for": "Running for {{duration}}",
+    "queued_for": "Waiting for {{duration}}",
+    "at_last_sample": "{{state}} at last sample",
+    "job_kinds": {
+      "heavy": "Heavy",
+      "light": "Light"
+    },
+    "thread": "Thread",
+    "thread_id": "…{{id}}",
+    "thread_untitled": "Untitled",
+    "thread_unknown": "Unknown",
+    "open_thread": "Open thread {{title}} in T3 Code"
   },
   "dashboard": {
     "hero_verdict_good": "All systems steady",

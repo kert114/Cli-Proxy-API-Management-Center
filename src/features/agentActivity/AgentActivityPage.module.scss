@@ -105,3 +105,48 @@
     font-size: 13px;
   }
 }
+
+.command {
+  overflow: hidden;
+  font-family: $font-mono;
+  font-size: 12px;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.threadLine {
+  display: flex;
+  gap: $spacing-xs;
+  align-items: baseline;
+  min-width: 0;
+  font-size: 12px;
+
+  > :first-child {
+    flex-shrink: 0;
+  }
+}
+
+.thread {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.thread {
+  text-decoration: underline;
+  text-decoration-color: var(--border-color);
+  text-underline-offset: 2px;
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+
+  &:focus-visible {
+    border-radius: 2px;
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+}
