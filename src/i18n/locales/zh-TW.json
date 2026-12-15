@@ -196,6 +196,7 @@
       "light": "輕型"
     },
     "thread": "執行緒",
+    "root_thread": "頂層執行緒",
     "thread_id": "…{{id}}",
     "thread_untitled": "未命名",
     "open_thread": "在 T3 Code 中開啟執行緒 {{title}}"

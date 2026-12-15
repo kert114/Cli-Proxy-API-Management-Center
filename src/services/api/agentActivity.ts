@@ -41,6 +41,10 @@ export interface ActivityJob {
   threadTitle?: string;
   threadUrl?: string;
   threadId?: string;
+  /** Top-level thread, set only when the producer proves it differs from the immediate thread. */
+  rootThreadId?: string;
+  rootThreadTitle?: string;
+  rootThreadUrl?: string;
   /** Seconds running, or waiting since first queued, at sample time. */
   ageSeconds?: number;
 }
@@ -74,6 +78,10 @@ export type ActivityResult =
 const record = (value: unknown) => (isRecord(value) ? value : undefined);
 
 const str = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
+const threadUrl = (value: unknown) => {
+  const url = str(value);
+  return url && THREAD_URL.test(url) ? url : undefined;
+};
 const nonnegative = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 
@@ -118,7 +126,13 @@ function parseJobs(value: unknown): ActivityJob[] | undefined {
   const jobs = value.flatMap((item: unknown) => {
     const job = record(item);
     const id = str(job?.job_id);
-    const threadUrl = str(job?.thread_url);
+    const threadId = str(job?.t3_thread_id);
+    const url = threadUrl(job?.thread_url);
+    const rootId = str(job?.root_thread_id);
+    const rootUrl = threadUrl(job?.root_thread_url);
+    // A root equal to the immediate thread is a direct job; one without an ID or link is unproven.
+    const nested =
+      (rootId || rootUrl) && !(rootId && rootId === threadId) && !(rootUrl && rootUrl === url);
     return id
       ? [
           {
@@ -129,8 +143,11 @@ function parseJobs(value: unknown): ActivityJob[] | undefined {
             kind: str(job?.kind),
             detail: str(job?.detail),
             threadTitle: str(job?.thread_title),
-            threadUrl: threadUrl && THREAD_URL.test(threadUrl) ? threadUrl : undefined,
-            threadId: str(job?.t3_thread_id),
+            threadUrl: url,
+            threadId,
+            rootThreadId: nested ? rootId : undefined,
+            rootThreadTitle: nested ? str(job?.root_thread_title) : undefined,
+            rootThreadUrl: nested ? rootUrl : undefined,
             ageSeconds: nonnegative(job?.age_seconds),
           },
         ]
