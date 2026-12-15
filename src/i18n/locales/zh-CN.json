@@ -278,15 +278,18 @@
       "runs": "运行内容",
       "where": "运行位置",
       "when": "时机",
+      "label": "标签",
       "exact": "确切路由（{{value}}）",
       "other": "其他已报告路由（{{value}}）",
       "no_exact": "此步骤未报告确切路由。",
       "not_reported": "采集器未报告确切路由，因此仅显示典型路径。",
+      "branch_of_pr": "步骤 2 的分支",
+      "branch_note": "步骤 2 的分支。除非必须运行，发布不会等待它。",
       "steps": {
         "local": {
           "title": "推送前",
-          "trigger": "提交或推送时",
-          "where": "本地检出或符合条件的 Linux 工作机"
+          "trigger": "提交或推送时运行 Git 钩子",
+          "where": "Git 钩子在你的本地检出中运行。符合条件的测试可能转到 vm1 或 vm2 Linux 工作机。"
         },
         "pr": {
           "title": "拉取请求与 development",
@@ -295,20 +298,20 @@
         },
         "full": {
           "title": "完整 CI",
-          "pill": "仅在需要时",
-          "trigger": "仅针对需要的变更；不是必经步骤",
-          "where": "GitHub Actions：PostgreSQL 服务和 8 vCPU 浏览器运行器"
+          "pill": "按条件",
+          "trigger": "高风险 Platform 变更必须运行。添加 full-ci 标签或手动验证时也会运行。",
+          "where": "GitHub Actions。PostgreSQL 测试在两个仓库中运行。Playwright 只在 Platform 中运行，使用 Blacksmith 8 vCPU 运行器和模拟 API。"
         },
         "release": {
-          "title": "发布",
-          "trigger": "演练发布候选版本时",
-          "where": "在已部署构建上运行的隔离浏览器"
+          "title": "发布前演练",
+          "trigger": "在发布前于托管开发环境演练候选版本；并非完整发布",
+          "where": "GitHub Actions：在部署到托管开发环境的构建上使用隔离浏览器"
         },
         "manual": {
           "title": "托管开发环境冒烟测试",
           "pill": "可选，手动",
-          "trigger": "需要时手动启动",
-          "where": "托管开发环境，只读"
+          "trigger": "可选，在 Actions 页面手动启动，在 Blacksmith 上运行的 GitHub Actions",
+          "where": "针对托管开发环境运行。登录并检查页面；只读。"
         }
       },
       "jobs": {
@@ -317,12 +320,14 @@
         "heavy": "重型作业",
         "unit": "单元测试",
         "static": "静态检查",
-        "postgres": "PostgreSQL 测试",
-        "browser": "Playwright Chromium，模拟 API",
+        "postgres": "PostgreSQL 测试 · Platform 和 Pipelines",
+        "browser": "Playwright 浏览器测试 · 仅 Platform",
         "upload": "上传",
-        "ask": "Ask 引用",
+        "processed": "处理完成",
+        "ask": "带来源提问",
         "cleanup": "清理",
-        "smoke": "只读冒烟测试"
+        "sign_in": "登录",
+        "pages": "检查页面"
       }
     },
     "observed": {

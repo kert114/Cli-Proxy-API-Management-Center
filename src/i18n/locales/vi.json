@@ -279,15 +279,18 @@
       "runs": "Chạy gì",
       "where": "Ở đâu",
       "when": "Khi nào",
+      "label": "Nhãn",
       "exact": "Định tuyến chính xác ({{value}})",
       "other": "Các tuyến khác được báo cáo ({{value}})",
       "no_exact": "Bước này chưa có định tuyến chính xác được báo cáo.",
       "not_reported": "Bộ thu thập không báo cáo định tuyến chính xác, nên chỉ hiển thị lộ trình điển hình.",
+      "branch_of_pr": "Nhánh của bước 2",
+      "branch_note": "Nhánh của bước 2. Bản phát hành không chờ nhánh này trừ khi nó bắt buộc.",
       "steps": {
         "local": {
           "title": "Trước khi push",
-          "trigger": "Khi bạn commit hoặc push",
-          "where": "Bản checkout của bạn hoặc một máy Linux đủ điều kiện"
+          "trigger": "Git hook chạy khi bạn commit hoặc push",
+          "where": "Git hook chạy trong bản checkout của bạn. Các bài kiểm thử phù hợp có thể chuyển sang máy Linux vm1 hoặc vm2."
         },
         "pr": {
           "title": "Pull request và development",
@@ -296,20 +299,20 @@
         },
         "full": {
           "title": "CI đầy đủ",
-          "pill": "Chỉ khi cần",
-          "trigger": "Chỉ cho thay đổi cần đến; không phải bước bắt buộc",
-          "where": "GitHub Actions: dịch vụ PostgreSQL và runner trình duyệt 8 vCPU"
+          "pill": "Có điều kiện",
+          "trigger": "Bắt buộc với thay đổi Platform rủi ro cao. Cũng chạy khi có nhãn full-ci hoặc xác thực thủ công.",
+          "where": "GitHub Actions. Kiểm thử PostgreSQL chạy ở cả hai repo. Playwright chỉ chạy ở Platform, trên runner Blacksmith 8 vCPU với API giả lập."
         },
         "release": {
-          "title": "Phát hành",
-          "trigger": "Khi diễn tập bản ứng viên phát hành",
-          "where": "Trình duyệt cô lập trên bản build đã triển khai"
+          "title": "Diễn tập trước phát hành",
+          "trigger": "Diễn tập bản ứng viên trên hosted dev trước khi phát hành; không phải toàn bộ bản phát hành",
+          "where": "GitHub Actions: trình duyệt cô lập trên bản build đã triển khai lên hosted dev"
         },
         "manual": {
           "title": "Smoke trên hosted dev",
           "pill": "Tùy chọn, thủ công",
-          "trigger": "Khởi chạy thủ công khi cần",
-          "where": "Hosted dev, chỉ đọc"
+          "trigger": "Lần chạy GitHub Actions thủ công, tùy chọn, trên Blacksmith, khởi động từ tab Actions",
+          "where": "Chạy với hosted dev. Đăng nhập và kiểm tra các trang; chỉ đọc."
         }
       },
       "jobs": {
@@ -318,12 +321,14 @@
         "heavy": "Job nặng",
         "unit": "Unit test",
         "static": "Kiểm tra tĩnh",
-        "postgres": "Test PostgreSQL",
-        "browser": "Playwright Chromium, API giả lập",
+        "postgres": "Kiểm thử PostgreSQL · Platform và Pipelines",
+        "browser": "Kiểm thử trình duyệt Playwright · chỉ Platform",
         "upload": "Tải lên",
-        "ask": "Trích dẫn Ask",
+        "processed": "Đã xử lý",
+        "ask": "Hỏi kèm nguồn",
         "cleanup": "Dọn dẹp",
-        "smoke": "Smoke chỉ đọc"
+        "sign_in": "Đăng nhập",
+        "pages": "Kiểm tra trang"
       }
     },
     "observed": {

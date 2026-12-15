@@ -439,11 +439,11 @@
 
 .flow {
   --flow-gap: 30px;
-  --branch-gap: 22px;
+  --branch-gap: 18px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: auto auto;
   column-gap: var(--flow-gap);
+  row-gap: var(--branch-gap);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -451,22 +451,54 @@
 
 .step {
   position: relative;
-  display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
-  row-gap: var(--branch-gap);
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 
-  &:not(:last-child)::after {
+  > .stepCard {
+    flex: 1;
+  }
+
+  /* Main route: an arrow from each main card to the next one in the same row. */
+  &:not(:last-child) > .stepCard::after {
     content: '';
     position: absolute;
-    top: 22px;
-    right: calc(var(--flow-gap) / -2 - 4px);
+    top: 14px;
+    right: calc(var(--flow-gap) / -2 - 5px);
     width: 9px;
     height: 9px;
     border-top: 2px solid var(--text-tertiary);
     border-right: 2px solid var(--text-tertiary);
     transform: rotate(45deg);
+  }
+
+  /*
+   * Step 2 owns the Full CI branch. Its box spans the whole flow so the branch can sit in a
+   * shallow full-width row below the main route; it overlaps the other cards' cells without
+   * covering them, so only its own children take pointer events.
+   */
+  &[data-step='local'] {
+    grid-area: 1 / 1;
+  }
+
+  &[data-step='pr'] {
+    display: grid;
+    grid-area: 1 / 1 / span 2 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    pointer-events: none;
+
+    > * {
+      pointer-events: auto;
+    }
+
+    > .stepCard {
+      grid-area: 1 / 2;
+    }
+  }
+
+  &[data-step='release'] {
+    grid-area: 1 / 3;
   }
 }
 
@@ -480,6 +512,7 @@
   border: 1px solid var(--border-color);
   border-top: 3px solid var(--primary-color);
   border-radius: 7px;
+  position: relative;
 
   &[data-kind='full'],
   &[data-kind='manual'] {
@@ -494,8 +527,9 @@
 
 .stepHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   min-width: 0;
 
   h3 {
@@ -530,9 +564,11 @@
 }
 
 .stepPill {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   margin-left: auto;
   padding: 1px 7px;
+  overflow-wrap: anywhere;
   font-size: 10px;
   color: var(--text-secondary);
   border: 1px dashed currentColor;
@@ -579,33 +615,68 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &[data-sequence] {
+    align-items: center;
+    gap: 4px 18px;
+  }
+
+  &[data-sequence] > li {
+    position: relative;
+  }
+
+  &[data-sequence] > li + li::before {
+    content: '→';
+    content: '→' / '';
+    position: absolute;
+    left: -14px;
+    color: var(--text-tertiary);
+  }
 }
 
 .chip {
+  min-width: 0;
   padding: 1px 7px;
   font-size: 11px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
   background: var(--bg-tertiary);
   border-radius: 4px;
 }
 
+code.chip {
+  font-family: $font-mono;
+}
+
 .branch {
   position: relative;
+  grid-column: 1 / -1;
+  grid-row: 2;
   min-width: 0;
 
+  /* Dashed connector up to the middle of step 2; the main arrow stays on the top row. */
   &::before {
     content: '';
     position: absolute;
     top: calc(var(--branch-gap) * -1);
-    left: 21px;
+    left: 50%;
     height: var(--branch-gap);
     border-left: 2px dashed var(--amber-color);
   }
 }
 
-.flowAside {
-  margin-top: 12px;
+.branchNote {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
 
+/* Compact horizontal rows for the side branch and the manual aside. */
+.branch,
+.flowAside {
   .stepCard {
     display: grid;
     grid-template-columns: minmax(180px, 0.9fr) minmax(0, 2fr);
@@ -620,7 +691,7 @@
 
   .stepFacts {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 1 / span 3;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
   }
 
@@ -628,6 +699,10 @@
   .stepEmpty {
     grid-column: 1 / -1;
   }
+}
+
+.flowAside {
+  margin-top: 12px;
 }
 
 .routeDetails {
@@ -721,9 +796,10 @@
 
   th,
   td {
+    min-width: 0;
     padding: 6px 0 6px 12px;
     vertical-align: top;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   tbody th {
@@ -763,6 +839,21 @@
     font-weight: 600;
     color: var(--text-primary);
   }
+
+  /* Numbers stay on one line; the runner comparison wraps under the cost. */
+  td > :not(.delta) {
+    white-space: nowrap;
+  }
+
+  td:not(:has(.delta)) {
+    white-space: nowrap;
+  }
+
+  .delta {
+    display: block;
+    min-width: 7.5rem;
+    white-space: normal;
+  }
 }
 
 .limitsDisclosure {
@@ -791,33 +882,66 @@
 @media (max-width: 860px) {
   .flow {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
     row-gap: 28px;
   }
 
   .step {
-    grid-row: auto;
-    grid-template-rows: none;
+    &[data-step] {
+      grid-area: auto;
+    }
+
+    &[data-step='pr'] {
+      display: block;
+
+      /*
+       * Main route rail: runs behind step 2's card, past the indented Full CI branch, to an
+       * arrow above step 3, so release follows step 2 directly rather than through Full CI.
+       */
+      &::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: -18px;
+        left: 22px;
+        border-left: 2px solid var(--text-tertiary);
+      }
+    }
+
+    &:not(:last-child) > .stepCard::after {
+      display: none;
+    }
 
     &:not(:last-child)::after {
-      top: auto;
-      right: auto;
+      content: '';
+      position: absolute;
       bottom: -19px;
-      left: 17px;
-      transform: rotate(135deg);
+      left: 18.5px;
+      width: 9px;
+      height: 9px;
+      border-right: 2px solid var(--text-tertiary);
+      border-bottom: 2px solid var(--text-tertiary);
+      transform: rotate(45deg);
     }
   }
 
   .branch {
-    margin-left: 22px;
+    margin: var(--branch-gap) 0 0 44px;
 
     &::before {
-      left: -1px;
+      top: 18px;
+      left: -21px;
+      width: 21px;
+      height: 0;
+      border-top: 2px dashed var(--amber-color);
+      border-left: 0;
     }
   }
 
-  .flowAside .stepCard {
-    display: flex;
+  .branch,
+  .flowAside {
+    .stepCard {
+      display: flex;
+    }
   }
 }
 
@@ -864,6 +988,20 @@
     td {
       padding-left: 0;
       text-align: left;
+    }
+
+    td:has(.delta) {
+      grid-column: 1 / -1;
+    }
+
+    .delta {
+      display: inline;
+      min-width: 0;
+      margin-left: 6px;
+    }
+
+    td strong {
+      display: inline;
     }
 
     tr + tr > td {

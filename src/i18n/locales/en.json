@@ -279,15 +279,18 @@
       "runs": "Runs",
       "where": "Where",
       "when": "When",
+      "label": "Label",
       "exact": "Exact routing ({{value}})",
       "other": "Other reported routes ({{value}})",
       "no_exact": "No exact routing reported for this step.",
       "not_reported": "The collector did not report exact routing, so only the typical route is shown.",
+      "branch_of_pr": "Branch of step 2",
+      "branch_note": "Branch of step 2. Release does not wait for it unless it is required.",
       "steps": {
         "local": {
           "title": "Before push",
-          "trigger": "When you commit or push",
-          "where": "Your checkout or an eligible Linux worker"
+          "trigger": "Git hooks run when you commit or push",
+          "where": "Git hooks run in your checkout. Eligible tests may move to the vm1 or vm2 Linux worker."
         },
         "pr": {
           "title": "Pull request and development",
@@ -296,20 +299,20 @@
         },
         "full": {
           "title": "Full CI",
-          "pill": "Only when needed",
-          "trigger": "Only for changes that need it; not a required step",
-          "where": "GitHub Actions: PostgreSQL service and an 8 vCPU browser runner"
+          "pill": "Conditional",
+          "trigger": "Required for high-risk Platform changes. Also runs on full-ci or manual validation.",
+          "where": "GitHub Actions. PostgreSQL tests run in both repos. Playwright runs in Platform only, on a Blacksmith 8 vCPU runner against a mocked API."
         },
         "release": {
-          "title": "Release",
-          "trigger": "When a release candidate is rehearsed",
-          "where": "Isolated browser on the deployed build"
+          "title": "Pre-release rehearsal",
+          "trigger": "Rehearses a release candidate on hosted dev before it ships; not the whole release",
+          "where": "GitHub Actions: an isolated browser on the build deployed to hosted dev"
         },
         "manual": {
           "title": "Hosted-dev smoke",
           "pill": "Optional, manual",
-          "trigger": "Started by hand when wanted",
-          "where": "Hosted dev, read-only"
+          "trigger": "Optional manual GitHub Actions run on Blacksmith, started from the Actions tab",
+          "where": "Runs against hosted dev. Signs in and checks pages; read-only."
         }
       },
       "jobs": {
@@ -318,12 +321,14 @@
         "heavy": "Heavy jobs",
         "unit": "Unit tests",
         "static": "Static checks",
-        "postgres": "PostgreSQL tests",
-        "browser": "Playwright Chromium, mocked APIs",
+        "postgres": "PostgreSQL tests · Platform and Pipelines",
+        "browser": "Playwright browser tests · Platform only",
         "upload": "Upload",
-        "ask": "Ask citation",
+        "processed": "Processed",
+        "ask": "Ask with source",
         "cleanup": "Cleanup",
-        "smoke": "Read-only smoke"
+        "sign_in": "Sign in",
+        "pages": "Check pages"
       }
     },
     "observed": {

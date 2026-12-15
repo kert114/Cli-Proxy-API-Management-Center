@@ -22,18 +22,24 @@ const STEP_JOBS: Record<FlowStep, readonly string[]> = {
   local: ['checks', 'affected', 'heavy'],
   pr: ['unit', 'static'],
   full: ['postgres', 'browser'],
-  release: ['upload', 'ask', 'cleanup'],
-  manual: ['smoke'],
+  release: ['upload', 'processed', 'ask', 'cleanup'],
+  manual: ['sign_in', 'pages'],
 };
 
+/** Steps whose jobs run one after another; shown as an ordered sequence. */
+const SEQUENCE_STEPS: ReadonlySet<FlowStep> = new Set(['release']);
+
+/** GitHub labels that start a step, shown verbatim. */
+const STEP_LABELS: Partial<Record<FlowStep, string>> = { full: 'full-ci' };
+
 function RouteDetails({ items, reported }: { items: CiLocation[]; reported: boolean }) {
-  const { t } = useFormatters();
+  const { t, count } = useFormatters();
   if (!items.length) {
     return reported ? <p className={styles.stepEmpty}>{t('ci_status.flow.no_exact')}</p> : null;
   }
   return (
     <details className={styles.routeDetails}>
-      <summary>{t('ci_status.flow.exact', { count: items.length })}</summary>
+      <summary>{t('ci_status.flow.exact', { value: count(items.length) })}</summary>
       <RouteList items={items} />
     </details>
   );
@@ -72,13 +78,24 @@ function StepCard({
 }) {
   const { t } = useFormatters();
   const branch = index === undefined;
+  const label = STEP_LABELS[step];
+  const jobs = STEP_JOBS[step].map((job) => (
+    <li key={job} className={styles.chip}>
+      {t(`ci_status.flow.jobs.${job}`)}
+    </li>
+  ));
   return (
     <div className={styles.stepCard} data-kind={branch ? step : 'main'}>
       <div className={styles.stepHead}>
         <span className={styles.stepNumber} aria-hidden="true">
           {branch ? '+' : index}
         </span>
-        <h3>{t(`ci_status.flow.steps.${step}.title`)}</h3>
+        <h3>
+          {step === 'full' && (
+            <span className={styles.srOnly}>{t('ci_status.flow.branch_of_pr')}: </span>
+          )}
+          {t(`ci_status.flow.steps.${step}.title`)}
+        </h3>
         {branch && (
           <span className={styles.stepPill}>{t(`ci_status.flow.steps.${step}.pill`)}</span>
         )}
@@ -87,14 +104,24 @@ function StepCard({
       <dl className={styles.stepFacts}>
         <div>
           <dt>{t('ci_status.flow.runs')}</dt>
-          <dd className={styles.chips}>
-            {STEP_JOBS[step].map((job) => (
-              <span key={job} className={styles.chip}>
-                {t(`ci_status.flow.jobs.${job}`)}
-              </span>
-            ))}
+          <dd>
+            {SEQUENCE_STEPS.has(step) ? (
+              <ol className={styles.chips} data-sequence="true">
+                {jobs}
+              </ol>
+            ) : (
+              <ul className={styles.chips}>{jobs}</ul>
+            )}
           </dd>
         </div>
+        {label && (
+          <div>
+            <dt>{t('ci_status.flow.label')}</dt>
+            <dd>
+              <code className={styles.chip}>{label}</code>
+            </dd>
+          </div>
+        )}
         <div>
           <dt>{t('ci_status.flow.where')}</dt>
           <dd>{t(`ci_status.flow.steps.${step}.where`)}</dd>
@@ -106,7 +133,7 @@ function StepCard({
 }
 
 export function JobFlow({ routing }: { routing: ReturnType<typeof groupLocations> }) {
-  const { t } = useFormatters();
+  const { t, count } = useFormatters();
   const { reported, groups } = routing;
   return (
     <Section title={t('ci_status.flow.title')} hint={t('ci_status.flow.hint')}>
@@ -117,6 +144,7 @@ export function JobFlow({ routing }: { routing: ReturnType<typeof groupLocations
             {branch && (
               <div className={styles.branch} data-kind={branch}>
                 <StepCard step={branch} items={groups[branch]} reported={reported} />
+                <p className={styles.branchNote}>{t('ci_status.flow.branch_note')}</p>
               </div>
             )}
           </li>
@@ -128,7 +156,7 @@ export function JobFlow({ routing }: { routing: ReturnType<typeof groupLocations
       {!reported && <p className={styles.flowNote}>{t('ci_status.flow.not_reported')}</p>}
       {groups.other.length > 0 && (
         <details className={styles.routeDetails}>
-          <summary>{t('ci_status.flow.other', { count: groups.other.length })}</summary>
+          <summary>{t('ci_status.flow.other', { value: count(groups.other.length) })}</summary>
           <RouteList items={groups.other} />
         </details>
       )}

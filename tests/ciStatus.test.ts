@@ -804,21 +804,22 @@ describe('CI job flow view', () => {
       expect(markup).toContain(step);
     }
     expect(markup).toContain('Full CI');
-    expect(markup).toContain('Only when needed');
+    expect(markup).toContain('Conditional');
     expect(markup).toContain('Optional, manual');
-    expect(markup.match(/<ol[ >]/g)).toHaveLength(1);
+    expect(markup.match(/<ol>/g)).toHaveLength(1);
+    expect(markup.match(/<ol[ >]/g)).toHaveLength(2);
   });
 
   test('puts each exact route behind its own step disclosure without duplication', async () => {
     await i18n.changeLanguage('en');
     const markup = render();
-    const release = between(markup, 'data-step="release"', '</li>');
+    const release = between(markup, 'data-step="release"', 'data-step="manual"');
     expect(release).toContain('<details');
     expect(release).toContain('AI Brain release rehearsal');
     expect(release).toContain('Isolated browser on the deployed build');
     expect(release).toContain('Release candidates');
     expect(markup.split('Playwright Chromium on Blacksmith 8 vCPU')).toHaveLength(2);
-    expect(between(markup, 'data-step="local"', '</li>')).toContain('Heavy work');
+    expect(between(markup, 'data-step="local"', 'data-step="pr"')).toContain('Heavy work');
     expect(markup).toContain('Cost coverage');
   });
 
@@ -858,5 +859,152 @@ describe('CI job flow view', () => {
     expect(markup).toMatch(/<details[^>]*><summary[^>]*>Source limits and notes/);
     expect(markup).not.toContain('<details open');
     expect(markup.indexOf('GitHub rate limited')).toBeLessThan(markup.indexOf('How jobs flow'));
+  });
+});
+
+describe('CI job flow copy and interpolation', () => {
+  const LOCALES = ['en', 'zh-CN', 'zh-TW', 'ru', 'vi', 'ko'];
+  const locale = (name: string) =>
+    JSON.parse(readFileSync(`src/i18n/locales/${name}.json`, 'utf8')) as Record<
+      string,
+      Record<string, unknown>
+    >;
+  const placeholders = (value: unknown, prefix = ''): Record<string, string[]> =>
+    value && typeof value === 'object'
+      ? Object.assign(
+          {},
+          ...Object.entries(value).map(([key, child]) => placeholders(child, `${prefix}${key}.`))
+        )
+      : {
+          [prefix.slice(0, -1)]: [
+            ...new Set(String(value).match(/\{\{\s*[\w.]+\s*\}\}/g) ?? []),
+          ].sort(),
+        };
+  const render = (language: string, locations = REAL_LOCATIONS) =>
+    i18n.changeLanguage(language).then(() =>
+      renderToStaticMarkup(
+        createElement(CiStatusView, {
+          snapshot: parseCiSnapshot({ ...structuredClone(fixture), locations }),
+          now: NOW,
+          range: '24h',
+          onRangeChange: () => {},
+        })
+      )
+    );
+  const withUnknown = [
+    ...REAL_LOCATIONS,
+    { name: 'Nightly fuzzing', where: 'Somewhere new', when: 'Nightly' },
+  ];
+
+  test('fills every placeholder in rendered strings in every locale', async () => {
+    for (const language of LOCALES) {
+      const markup = await render(language, withUnknown);
+      expect(markup).not.toMatch(/\{\{|\}\}/);
+    }
+    const english = await render('en', withUnknown);
+    expect(english).toContain('Exact routing (3)');
+    expect(english).toContain('Exact routing (2)');
+    expect(english).toContain('Other reported routes (1)');
+  });
+
+  test('uses the same placeholders in every locale', () => {
+    const english = placeholders(locale('en').ci_status);
+    for (const name of LOCALES.slice(1)) {
+      const translated = placeholders(locale(name).ci_status);
+      for (const [key, names] of Object.entries(english)) {
+        expect({ key, names: translated[key] }).toEqual({ key, names });
+      }
+    }
+  });
+
+  test('passes exactly the placeholders each CI status string uses', () => {
+    const english = placeholders(locale('en').ci_status);
+    const sources = ['CiJobFlow.tsx', 'CiStatusView.tsx', 'CiStatusParts.tsx'].map((file) =>
+      readFileSync(`src/features/ciStatus/${file}`, 'utf8')
+    );
+    const calls = sources.flatMap((source) => [
+      ...source.matchAll(/\bt\(\s*'ci_status\.([\w.]+)',\s*\{([\s\S]*?)\}\s*\)/g),
+    ]);
+    expect(calls.length).toBeGreaterThan(10);
+    for (const [, key, body] of calls) {
+      const passed = [...body.matchAll(/(?:^|,)\s*(\w+)\s*(?=[:,]|$)/g)].map(([, name]) => name);
+      const expected = english[key] ?? [
+        ...new Set([...(english[`${key}_one`] ?? []), ...(english[`${key}_other`] ?? [])]),
+      ];
+      expect(expected.length).toBeGreaterThan(0);
+      for (const name of expected.map((item) => item.replace(/[{}\s]/g, ''))) {
+        expect({ key, passed: passed.includes(name) }).toEqual({ key, passed: true });
+      }
+    }
+  });
+
+  test('states when Full CI is required and where its jobs run', async () => {
+    const markup = await render('en');
+    const full = markup.slice(markup.indexOf('data-kind="full"'));
+    expect(markup).not.toContain('not a required step');
+    expect(full).toContain(
+      'Required for high-risk Platform changes. Also runs on full-ci or manual validation.'
+    );
+    expect(full).toContain('<code>full-ci</code>');
+    expect(full).toContain('PostgreSQL tests · Platform and Pipelines');
+    expect(full).toContain('Playwright browser tests · Platform only');
+    expect(full).toMatch(/Blacksmith 8 vCPU runner/);
+    expect(full).toContain('mocked API');
+  });
+
+  test('says concretely where each step runs', async () => {
+    const markup = await render('en');
+    expect(markup).not.toContain('Started by hand when wanted');
+    const local = markup.slice(markup.indexOf('data-step="local"'));
+    expect(local).toContain('Git hooks run in your checkout');
+    expect(local).toContain('vm1 or vm2');
+    const release = markup.slice(markup.indexOf('data-step="release"'));
+    expect(release).toContain('Pre-release rehearsal');
+    expect(release).toContain('hosted dev');
+    expect(release).toContain('not the whole release');
+    const sequence = release.slice(release.indexOf('<ol'), release.indexOf('</ol>'));
+    const order = ['Upload', 'Processed', 'Ask with source', 'Cleanup'].map((job) =>
+      sequence.indexOf(`>${job}<`)
+    );
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const manual = markup.slice(markup.indexOf('data-step="manual"'));
+    expect(manual).toContain('Optional manual GitHub Actions run on Blacksmith');
+    expect(manual).toContain('against hosted dev');
+    expect(manual).toContain('Signs in and checks pages');
+    expect(manual).toContain('read-only');
+  });
+
+  test('keeps Full CI attached to step 2 as a side branch, not a gate before release', async () => {
+    const markup = await render('en');
+    const pr = markup.slice(
+      markup.indexOf('data-step="pr"'),
+      markup.indexOf('data-step="release"')
+    );
+    expect(pr).toContain('data-kind="full"');
+    expect(pr).toContain('Branch of step 2');
+    expect(pr).toContain('Release does not wait for it unless it is required');
+    const scss = readFileSync('src/features/ciStatus/CiStatusPage.module.scss', 'utf8');
+    const desktop = scss.slice(scss.indexOf('.flow {'), scss.indexOf('@media'));
+    expect(desktop).not.toContain('grid-row: span 2');
+    expect(desktop).toMatch(/\.branch \{[^}]*grid-column: 1 \/ -1/);
+  });
+});
+
+describe('CI observed activity at narrow widths', () => {
+  test('lets runner comparisons wrap instead of overflowing', () => {
+    const scss = readFileSync('src/features/ciStatus/CiStatusPage.module.scss', 'utf8');
+    const activity = scss.slice(scss.indexOf('.activity {'), scss.indexOf('.limitsDisclosure'));
+    expect(activity).not.toMatch(/td \{[^}]*white-space: nowrap/);
+    expect(activity).toMatch(/\.delta \{[^}]*white-space: normal/);
+    expect(activity).toMatch(/overflow-wrap: anywhere/);
+  });
+
+  test('lets long step tags wrap inside narrow cards', () => {
+    const scss = readFileSync('src/features/ciStatus/CiStatusPage.module.scss', 'utf8');
+    expect(scss).toMatch(/\.stepHead \{[^}]*flex-wrap: wrap/);
+    const pill = scss.slice(scss.indexOf('.stepPill {'), scss.indexOf('.stepTrigger {'));
+    expect(pill).not.toContain('flex: none');
+    expect(pill).toContain('overflow-wrap: anywhere');
   });
 });
