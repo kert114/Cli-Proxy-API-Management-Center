@@ -246,6 +246,39 @@ describe('spend trend headline', () => {
     expect(roundSplit(-0.125, { prs: 0, perPr: 0, overhead: -0.125 }).delta).toBe(-0.13);
   });
 
+  test('sums money in cents, so equal totals give the same half-dollar headline', async () => {
+    await i18n.changeLanguage('en');
+    // Both previous weeks total $200.50 and the current week $100; floats made one −$100.
+    const week = (first: number, last: number) =>
+      days(
+        '2026-11-30',
+        7,
+        { total: first, productBranch: 1, productPrs: 30 },
+        {
+          '2026-12-06': { total: last },
+        }
+      );
+    const current = days(
+      '2026-12-07',
+      7,
+      { total: 14, productBranch: 1, productPrs: 30 },
+      {
+        '2026-12-13': { total: 16 },
+      }
+    );
+    const trend = { start: '2026-11-30', end: '2026-12-13' };
+    for (const previous of [week(28.04, 32.26), week(28, 32.5)]) {
+      const series = [...previous, ...current];
+      expect(spendHeadline(trend, series, 'week')!.delta).toBe(-100.5);
+      const markup = renderToStaticMarkup(
+        createElement(SpendTrendPanel, {
+          trend: { ...trend, repos: [{ name: 'x', days: series }] },
+        })
+      );
+      expect(markup).toContain('<strong>−$101 (−50%)</strong>');
+    }
+  });
+
   test('needs two complete periods', () => {
     const series = days('2026-12-14', 8, { total: 10, productBranch: 4, productPrs: 30 });
     expect(spendHeadline({ start: '2026-12-14', end: '2026-12-21' }, series, 'week')).toBeNull();

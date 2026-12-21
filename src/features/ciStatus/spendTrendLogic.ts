@@ -9,6 +9,8 @@ export const MIN_PRODUCT_PRS = 20;
 const DAY_MS = 86_400_000;
 const TRAILING_DAYS = 7;
 
+/** Money in whole cents, so sums and differences of reported amounts are exact. */
+const cents = (dollars: number) => Math.round(dollars * 100);
 const toMs = (date: string) => Date.parse(`${date}T00:00:00Z`);
 const toDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 export const addDays = (date: string, days: number) => toDate(toMs(date) + days * DAY_MS);
@@ -57,9 +59,9 @@ export function sumWindow(
     for (const day of list) {
       const value = day ? pick(day) : null;
       if (value === null) return null;
-      total += value;
+      total += cents(value);
     }
-    return list.length ? total : null;
+    return list.length ? total / 100 : null;
   };
   return {
     total: sum((day) => day.total),
@@ -170,7 +172,10 @@ export function spendHeadline(
   const index = dayIndex(days);
   const now = sumWindow(index, current, trend.end);
   const before = sumWindow(index, previous, trend.end);
-  const delta = now.total !== null && before.total !== null ? now.total - before.total : null;
+  const delta =
+    now.total !== null && before.total !== null
+      ? (cents(now.total) - cents(before.total)) / 100
+      : null;
   const headline: SpendHeadline = {
     current,
     previous,
@@ -197,7 +202,9 @@ export function spendHeadline(
     split: {
       prs: (now.prs - before.prs) * ((d1 + d2) / 2),
       perPr: (d2 - d1) * ((now.prs + before.prs) / 2),
-      overhead: now.total! - now.branch - (before.total! - before.branch),
+      overhead:
+        (cents(now.total!) - cents(now.branch) - (cents(before.total!) - cents(before.branch))) /
+        100,
     },
   };
 }

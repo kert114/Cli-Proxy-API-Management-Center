@@ -291,8 +291,17 @@ function SpendChart({
                   {t('ci_status.spend.product_prs')}
                   <b>{point.prs ?? t('ci_status.not_reported')}</b>
                 </span>
-                {point.gap && <em>{t(`ci_status.spend.gap_${point.gap}`)}</em>}
-                {point.partial && <em>{t('ci_status.spend.partial')}</em>}
+                {(point.gap || point.partial) && (
+                  // One short note line keeps the tooltip inside the plot's height.
+                  <em>
+                    {[
+                      point.gap && t(`ci_status.spend.gap_${point.gap}`),
+                      point.partial && t('ci_status.spend.partial'),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </em>
+                )}
               </div>
             </>
           )}

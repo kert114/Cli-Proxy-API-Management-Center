@@ -393,9 +393,9 @@
       "compared": "({{current}} vs {{previous}})",
       "trailing": "7 days: {{range}}",
       "product_prs": "Product PRs",
-      "gap_missing": "No point: a day in this window is not reported",
-      "gap_few_prs": "No point: fewer than 20 product PRs in this window",
-      "partial": "In progress: excluded from the headline",
+      "gap_missing": "A day is unreported",
+      "gap_few_prs": "Under 20 product PRs",
+      "partial": "In progress, not in headline",
       "chart_label": "{{repo}} CI spend, {{metric}} by {{period}}. Use arrow keys to read each point.",
       "footnote": "Product = PRs merged to development, excluding test/ci/perf/docs/chore titles and automation. Overhead = development pushes, maintenance and unmerged branches, GitHub-hosted runners.",
       "not_reported": "Spend trend is not reported yet."

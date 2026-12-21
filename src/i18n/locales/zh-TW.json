@@ -392,9 +392,9 @@
       "compared": "（{{current}} 對比 {{previous}}）",
       "trailing": "7 天：{{range}}",
       "product_prs": "產品 PR",
-      "gap_missing": "無資料點：此區間內有一天未回報",
-      "gap_few_prs": "無資料點：此區間內產品 PR 少於 20 個",
-      "partial": "進行中：不計入標題比較",
+      "gap_missing": "有一天未回報",
+      "gap_few_prs": "產品 PR 少於 20 個",
+      "partial": "進行中，不計入標題",
       "chart_label": "{{repo}} CI 支出，{{metric}}，按{{period}}。使用方向鍵逐點查看。",
       "footnote": "產品 = 合併到 development 的 PR，不含 test/ci/perf/docs/chore 標題與自動化。開銷 = development 推送、維護與未合併分支、GitHub 託管執行器。",
       "not_reported": "尚未回報支出趨勢。"
