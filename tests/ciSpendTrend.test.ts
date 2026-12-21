@@ -4,9 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import i18n from '../src/i18n/index';
 import { parseCiSnapshot, type SpendDay } from '../src/services/api/ciStatus';
 import {
+  MIN_PRODUCT_PRS,
   addDays,
   roundSplit,
   spendHeadline,
+  type SpendSplit,
   spendSeries,
   spendWindows,
   tooltipLeft,
@@ -22,6 +24,13 @@ const snapshotWith = (spendTrend: unknown) =>
     spend_trend: spendTrend,
   });
 const parsed = () => snapshotWith(spendTrendFixture()).spendTrend!;
+/** A dollar amount with up to three decimals as exact cents. */
+const exact = (dollars: number) => ({ num: BigInt(Math.round(dollars * 1000)), den: 10n });
+const split = (prs: number, perPr: number, overhead: number): SpendSplit => ({
+  prs: exact(prs),
+  perPr: exact(perPr),
+  overhead: exact(overhead),
+});
 
 /** Days from `start` with the same values, overridable per date. */
 function days(
@@ -190,19 +199,22 @@ describe('spend trend headline', () => {
     expect([headline.current.start, headline.current.end]).toEqual(['2026-12-14', '2026-12-20']);
   });
 
-  test('the three terms add up to the change in spend within a cent', () => {
+  test('the three terms add up exactly to the change in spend', () => {
     const trend = parsed();
     for (const repo of trend.repos) {
       for (const period of ['day', 'week', 'month'] as const) {
         const headline = spendHeadline(trend, repo.days, period)!;
         expect(headline.split).toBeDefined();
         const { prs, perPr, overhead } = headline.split!;
-        expect(Math.abs(prs + perPr + overhead - headline.delta!)).toBeLessThan(0.01);
+        expect(prs.den).toBe(perPr.den);
+        expect(prs.num + perPr.num + overhead.num * prs.den).toBe(
+          BigInt(Math.round(headline.delta! * 100)) * prs.den
+        );
       }
     }
     const platform = spendHeadline(trend, trend.repos[0].days, 'week')!;
     expect(platform.delta!).toBeLessThan(0);
-    expect(platform.split!.prs).toBeLessThan(0);
+    expect(platform.split!.prs.num).toBeLessThan(0n);
   });
 
   test('falls back to the total change when either period has too few product PRs', () => {
@@ -220,30 +232,34 @@ describe('spend trend headline', () => {
   });
 
   test('shown amounts share one precision and the terms add up exactly to the change', () => {
-    expect(roundSplit(-31.72, { prs: -9.594, perPr: -7.126, overhead: -15.0 })).toEqual({
+    expect(roundSplit(-31.72, split(-9.594, -7.126, -15.0))).toEqual({
       digits: 2,
       delta: -31.72,
       prs: -9.59,
       perPr: -7.13,
       overhead: -15,
     });
-    const big = roundSplit(1234.4, { prs: 400.4, perPr: 600.4, overhead: 233.6 });
+    const big = roundSplit(1234.4, split(400.4, 600.4, 233.6));
     expect(big).toMatchObject({ digits: 0, delta: 1234, prs: 400, perPr: 600, overhead: 234 });
     expect(big.prs + big.perPr + big.overhead).toBe(big.delta);
   });
 
   test('the rounding residual goes to the largest term, so a tiny term keeps its sign', () => {
     // 199 = 100 + 100 − 1 if overhead took the residual; a real +$0.01 must not read "−$1".
-    const split = roundSplit(199.4, { prs: 99.6, perPr: 99.79, overhead: 0.01 });
-    expect(split).toEqual({ digits: 0, delta: 199, prs: 100, perPr: 99, overhead: 0 });
+    expect(roundSplit(199.4, split(99.6, 99.79, 0.01))).toEqual({
+      digits: 0,
+      delta: 199,
+      prs: 100,
+      perPr: 99,
+      overhead: 0,
+    });
   });
 
   test('negative half-dollar ties round away from zero like the currency formatter', () => {
-    expect(roundSplit(-100.5, { prs: 0, perPr: 0, overhead: -100.5 })).toMatchObject({
+    expect(roundSplit(-100.5, split(0, 0, -100.5))).toMatchObject({
       delta: -101,
       overhead: -101,
     });
-    expect(roundSplit(-0.125, { prs: 0, perPr: 0, overhead: -0.125 }).delta).toBe(-0.13);
   });
 
   test('sums money in cents, so equal totals give the same half-dollar headline', async () => {
@@ -279,7 +295,7 @@ describe('spend trend headline', () => {
     }
   });
 
-  test('only float noise counts as a half, not a genuine value just under it', () => {
+  test('rounds exact terms, so a value just under or at a half is never misread', () => {
     // Product PRs 90 → 151, direct $90.61 → $152.65, total $150 → $300: per-PR term $0.49999963.
     const week = (start: string, prs: number, direct: number, total: number) =>
       days(
@@ -307,6 +323,99 @@ describe('spend trend headline', () => {
     for (const total of [10_050.01, 9_950.01]) {
       const series = [...week('2026-12-07', 30, 1, 10_000.01), ...week('2026-12-14', 30, 1, total)];
       expect(Math.abs(spendHeadline(trend, series, 'week')!.percent!)).toBe(0);
+    }
+    const pair = (before: [number, number, number], after: [number, number, number]) =>
+      [
+        [[...week('2026-12-07', ...before), ...week('2026-12-14', ...after)], 1],
+        [[...week('2026-12-07', ...after), ...week('2026-12-14', ...before)], -1],
+      ] as const;
+    // 61 → 162 PRs, direct $346 → $731.59, total $500 → $1,500.41: volume is $514.4999995.
+    for (const [series, sign] of pair([61, 346, 500], [162, 731.59, 1500.41])) {
+      const headline = spendHeadline(trend, [...series], 'week')!;
+      expect(roundSplit(headline.delta!, headline.split!)).toEqual({
+        digits: 0,
+        delta: sign * 1000,
+        prs: sign * 514,
+        perPr: sign * -129,
+        overhead: sign * 615,
+      });
+    }
+    // 20 → 40 PRs, direct $400,000.01 → $800,000.04, total $900,000 → $900,001: per-PR is $0.015.
+    for (const [series, sign] of pair([20, 400_000.01, 900_000], [40, 800_000.04, 900_001])) {
+      const headline = spendHeadline(trend, [...series], 'week')!;
+      expect(roundSplit(headline.delta!, headline.split!)).toEqual({
+        digits: 2,
+        delta: sign * 1,
+        prs: sign * 400_000.01,
+        perPr: sign * 0.02,
+        overhead: sign * -399_999.03,
+      });
+    }
+    // $9,999.99 → $69,949.93 is +599.4999995%.
+    const [[growth]] = pair([30, 1, 9_999.99], [30, 1, 69_949.93]);
+    expect(spendHeadline(trend, [...growth], 'week')!.percent).toBe(599);
+  });
+
+  test('random splits match an exact oracle and add up to the shown change', () => {
+    const abs = (value: bigint) => (value < 0n ? -value : value);
+    // Half away from zero via floor((2|n| + d) / 2d), independent of the code under test.
+    const round = (num: bigint, den: bigint) =>
+      (num < 0n ? -1n : 1n) * ((2n * abs(num) + den) / (2n * den));
+    let seed = 20261221;
+    const next = (max: number) => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31;
+      return seed % max;
+    };
+    const trend = { start: '2026-12-07', end: '2026-12-20' };
+    for (let index = 0; index < 2000; index += 1) {
+      const scale = [100, 10_000, 1_000_000, 100_000_000][next(4)];
+      const period = () => {
+        const n = BigInt(MIN_PRODUCT_PRS + next(300));
+        const d = BigInt(next(scale));
+        return { n, d, s: d + BigInt(next(scale)) };
+      };
+      const [a, b] = [period(), period()];
+      const days = (start: string, { n, d, s }: typeof a) =>
+        [0, 1, 2, 3, 4, 5, 6].map((offset) => ({
+          date: addDays(start, offset),
+          total: offset ? 0 : Number(s) / 100,
+          productBranch: offset ? 0 : Number(d) / 100,
+          productPrs: offset ? 0 : Number(n),
+        }));
+      const headline = spendHeadline(
+        trend,
+        [...days('2026-12-07', a), ...days('2026-12-14', b)],
+        'week'
+      )!;
+      const shown = roundSplit(headline.delta!, headline.split!);
+      const den = 2n * a.n * b.n;
+      const terms = {
+        prs: [(b.n - a.n) * (a.d * b.n + b.d * a.n), den],
+        perPr: [(b.d * a.n - a.d * b.n) * (a.n + b.n), den],
+        overhead: [(b.s - b.d - (a.s - a.d)) * den, den],
+      } as const;
+      const unit = abs(b.s - a.s) >= 10_000n ? 100n : 1n;
+      const total = round(b.s - a.s, unit);
+      const want = {
+        prs: round(terms.prs[0], terms.prs[1] * unit),
+        perPr: round(terms.perPr[0], terms.perPr[1] * unit),
+        overhead: round(terms.overhead[0], terms.overhead[1] * unit),
+      };
+      const keys = ['prs', 'perPr', 'overhead'] as const;
+      const largest = keys.reduce((x, y) => (abs(terms[y][0]) > abs(terms[x][0]) ? y : x));
+      want[largest] += total - want.prs - want.perPr - want.overhead;
+      const dollars = (value: bigint) => Number(value) / (unit === 100n ? 1 : 100);
+      expect(shown).toEqual({
+        digits: unit === 100n ? 0 : 2,
+        delta: dollars(total),
+        prs: dollars(want.prs),
+        perPr: dollars(want.perPr),
+        overhead: dollars(want.overhead),
+      });
+      // + 0 turns a −0 from summing opposite cents into 0.
+      const sum = Math.round((shown.prs + shown.perPr + shown.overhead) * 100) + 0;
+      expect(sum).toBe(Math.round(shown.delta * 100));
+      expect(headline.percent).toBe(a.s > 0n ? Number(round(100n * (b.s - a.s), a.s)) : null);
     }
   });
 
