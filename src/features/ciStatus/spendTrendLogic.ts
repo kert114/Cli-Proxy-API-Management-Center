@@ -9,8 +9,9 @@ export const MIN_PRODUCT_PRS = 20;
 const DAY_MS = 86_400_000;
 const TRAILING_DAYS = 7;
 
-/** Money in whole cents, so sums and differences of reported amounts are exact. */
-const cents = (dollars: number) => Math.round(dollars * 100);
+/** The feed reports prices to four decimal places. Round only for display. */
+const units = (dollars: number) => Math.round(dollars * 10_000);
+const UNITS_PER_CENT = 100n;
 const toMs = (date: string) => Date.parse(`${date}T00:00:00Z`);
 const toDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 export const addDays = (date: string, days: number) => toDate(toMs(date) + days * DAY_MS);
@@ -59,9 +60,9 @@ export function sumWindow(
     for (const day of list) {
       const value = day ? pick(day) : null;
       if (value === null) return null;
-      total += cents(value);
+      total += units(value);
     }
-    return list.length ? total / 100 : null;
+    return list.length ? total / 10_000 : null;
   };
   return {
     total: sum((day) => day.total),
@@ -114,10 +115,18 @@ export function spendWindows(
 export function spendPoint(sums: SpendSums, window: SpendWindow, metric: SpendMetric): SpendPoint {
   const { total, branch, prs } = sums;
   const point = { ...window, prs, upper: null, lower: null };
-  if (total === null || branch === null || prs === null) return { ...point, gap: 'missing' };
-  if (metric === 'total') return { ...point, upper: total, lower: total - branch };
+  if (metric === 'total') {
+    if (total === null || branch === null) return { ...point, upper: total, gap: 'missing' };
+    return { ...point, upper: total, lower: total - branch };
+  }
+  if (prs === null) return { ...point, gap: 'missing' };
   if (prs < MIN_PRODUCT_PRS) return { ...point, gap: 'few_prs' };
-  return { ...point, upper: total / prs, lower: branch / prs };
+  return {
+    ...point,
+    upper: total === null ? null : total / prs,
+    lower: branch === null ? null : branch / prs,
+    gap: total === null || branch === null ? 'missing' : undefined,
+  };
 }
 
 export function dayIndex(days: SpendDay[]) {
@@ -154,9 +163,10 @@ export interface SpendSplit {
 export interface SpendHeadline {
   current: SpendWindow;
   previous: SpendWindow;
-  /** Whole cents, in dollars. */
+  /** Dollars at feed precision. */
   delta: number | null;
   percent: number | null;
+  gap?: SpendGap;
   split?: SpendSplit;
 }
 
@@ -183,35 +193,27 @@ export function spendHeadline(
   if (now.total === null || before.total === null) {
     return { current, previous, delta: null, percent: null };
   }
-  // sumWindow sums whole cents, so these recover its integer cent totals exactly.
-  const [s1, s2] = [before.total, now.total].map((value) => BigInt(cents(value)));
+  const [s1, s2] = [before.total, now.total].map((value) => BigInt(units(value)));
   const ds = s2 - s1;
   const headline: SpendHeadline = {
     current,
     previous,
-    delta: Number(ds) / 100,
+    delta: Number(ds) / 10_000,
     percent: s1 > 0n ? Number(roundAway(100n * ds, s1)) : null,
   };
-  if (
-    now.branch === null ||
-    before.branch === null ||
-    now.prs === null ||
-    before.prs === null ||
-    now.prs < MIN_PRODUCT_PRS ||
-    before.prs < MIN_PRODUCT_PRS
-  )
-    return headline;
-  // PR counts in hundredths too; the terms are unchanged by scaling N.
-  const [d1, d2, n1, n2] = [before.branch, now.branch, before.prs, now.prs].map((value) =>
-    BigInt(cents(value))
-  );
-  const den = 2n * n1 * n2;
+  if (now.branch === null || before.branch === null || now.prs === null || before.prs === null)
+    return { ...headline, gap: 'missing' };
+  if (now.prs < MIN_PRODUCT_PRS || before.prs < MIN_PRODUCT_PRS)
+    return { ...headline, gap: 'few_prs' };
+  const [d1, d2] = [before.branch, now.branch].map((value) => BigInt(units(value)));
+  const [n1, n2] = [BigInt(before.prs), BigInt(now.prs)];
+  const den = 2n * n1 * n2 * UNITS_PER_CENT;
   return {
     ...headline,
     split: {
       prs: { num: (n2 - n1) * (d1 * n2 + d2 * n1), den },
       perPr: { num: (d2 * n1 - d1 * n2) * (n1 + n2), den },
-      overhead: { num: s2 - d2 - (s1 - d1), den: 1n },
+      overhead: { num: s2 - d2 - (s1 - d1), den: UNITS_PER_CENT },
     },
   };
 }
@@ -225,11 +227,12 @@ export function roundAway(num: bigint, den: bigint) {
 }
 
 /** Shared precision for a change and its split: whole dollars from $100, else cents. */
-export const spendDigits = (delta: number): 0 | 2 => (Math.abs(cents(delta)) >= 10_000 ? 0 : 2);
+export const spendDigits = (delta: number): 0 | 2 => (Math.abs(delta) >= 100 ? 0 : 2);
 
-/** Rounds a dollar amount in whole cents to `digits` decimals, half away from zero. */
+/** Rounds a dollar amount to `digits` decimals, half away from zero. */
 export const roundDollars = (value: number, digits: 0 | 2) =>
-  digits === 2 ? cents(value) / 100 : Number(roundAway(BigInt(cents(value)), 100n));
+  Number(roundAway(BigInt(units(value)), digits === 2 ? UNITS_PER_CENT : 10_000n)) /
+  (digits === 2 ? 100 : 1);
 
 export interface RoundedSplit {
   delta: number;
@@ -240,25 +243,25 @@ export interface RoundedSplit {
 }
 
 /**
- * Rounds the change (whole cents, in dollars) and its split to one shared precision so the shown
+ * Rounds the change and its split to one shared precision so the shown
  * terms add up exactly to the shown change. The rounding residual goes to the largest term, where
  * it matters least, so a tiny term never flips sign or grows to a whole unit.
  */
 export function roundSplit(delta: number, split: SpendSplit): RoundedSplit {
   const digits = spendDigits(delta);
   const unit = digits === 0 ? 100n : 1n;
-  const units = ({ num, den }: ExactCents) => roundAway(num, den * unit);
+  const roundedUnits = ({ num, den }: ExactCents) => roundAway(num, den * unit);
   const abs = (value: bigint) => (value < 0n ? -value : value);
   const keys = ['prs', 'perPr', 'overhead'] as const;
   const rounded = {
-    prs: units(split.prs),
-    perPr: units(split.perPr),
-    overhead: units(split.overhead),
+    prs: roundedUnits(split.prs),
+    perPr: roundedUnits(split.perPr),
+    overhead: roundedUnits(split.overhead),
   };
   const largest = keys.reduce((a, b) =>
     abs(split[b].num) * split[a].den > abs(split[a].num) * split[b].den ? b : a
   );
-  const total = units({ num: BigInt(cents(delta)), den: 1n });
+  const total = roundedUnits({ num: BigInt(units(delta)), den: UNITS_PER_CENT });
   rounded[largest] += total - rounded.prs - rounded.perPr - rounded.overhead;
   const dollars = (value: bigint) => Number(value) / (digits === 0 ? 1 : 100);
   return {

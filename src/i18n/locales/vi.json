@@ -363,7 +363,7 @@
     "not_reported": "Chưa báo cáo",
     "spend": {
       "title": "Xu hướng chi phí CI",
-      "hint": "CI có rẻ hơn trên mỗi PR sản phẩm, hay chỉ là chúng ta phát hành ít hơn?",
+      "hint": "Nét đứt và vòng tròn rỗng chỉ kỳ hiện tại",
       "metric": "Chỉ số",
       "metric_per_pr": "Mỗi PR sản phẩm",
       "metric_total": "Tổng chi phí",
@@ -374,7 +374,7 @@
       "axis_per_pr": "$ mỗi PR sản phẩm (giá niêm yết)",
       "axis_total": "$ (giá niêm yết)",
       "line": {
-        "burden": "Tổng gánh",
+        "burden": "Toàn CI",
         "direct": "Trực tiếp",
         "total": "Tổng",
         "overhead": "Chi phí phụ"
@@ -387,6 +387,10 @@
         "overhead_down": "{{value}} ít chi phí phụ hơn",
         "overhead_up": "{{value}} nhiều chi phí phụ hơn"
       },
+      "incomplete": "Thiếu dữ liệu chi phí",
+      "rolling": "7 ngày gần nhất",
+      "minimum": "Ít nhất 20 PR sản phẩm mỗi điểm",
+      "coverage": "Thiếu chi phí nhánh ở một số kỳ",
       "no_split": "Không đủ PR sản phẩm để tách",
       "no_history": "Chưa đủ chu kỳ hoàn chỉnh để so sánh",
       "no_points": "Chưa đủ dữ liệu lịch sử",

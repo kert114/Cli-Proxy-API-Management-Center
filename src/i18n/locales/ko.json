@@ -363,7 +363,7 @@
     "not_reported": "보고되지 않음",
     "spend": {
       "title": "CI 비용 추세",
-      "hint": "제품 PR당 CI 비용이 줄고 있나요, 아니면 출시량이 줄었을 뿐인가요?",
+      "hint": "점선과 빈 원은 진행 중인 기간을 나타냅니다",
       "metric": "지표",
       "metric_per_pr": "제품 PR당",
       "metric_total": "총 비용",
@@ -374,7 +374,7 @@
       "axis_per_pr": "제품 PR당 $ (정가)",
       "axis_total": "$ (정가)",
       "line": {
-        "burden": "총부담",
+        "burden": "전체 CI",
         "direct": "직접",
         "total": "합계",
         "overhead": "오버헤드"
@@ -387,6 +387,10 @@
         "overhead_down": "{{value}} 오버헤드 감소",
         "overhead_up": "{{value}} 오버헤드 증가"
       },
+      "incomplete": "비용 데이터 불완전",
+      "rolling": "최근 7일",
+      "minimum": "점당 제품 PR 20개 이상",
+      "coverage": "일부 기간의 브랜치 비용 누락",
       "no_split": "분해할 만큼 제품 PR이 충분하지 않음",
       "no_history": "비교할 완료 기간이 아직 부족함",
       "no_points": "아직 기록이 부족함",

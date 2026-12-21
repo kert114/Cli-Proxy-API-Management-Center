@@ -22,7 +22,6 @@ import styles from './CiStatusPage.module.scss';
 const METRICS: SpendMetric[] = ['per_pr', 'total'];
 const PERIODS: SpendPeriod[] = ['day', 'week', 'month'];
 const LINES = { per_pr: ['burden', 'direct'], total: ['total', 'overhead'] } as const;
-const INTERVALS = 3;
 /** Minimum vertical distance, in percent of the plot, between the two end labels. */
 const LABEL_GAP = 14;
 
@@ -87,8 +86,12 @@ function Headline({ headline, period }: { headline: SpendHeadline | null; period
     : null;
   return (
     <>
-      <strong>{change}</strong>
-      {terms === null ? `: ${t('ci_status.spend.no_split')}` : terms.length > 0 && ': '}
+      {t('ci_status.spend.metric_total')} <strong>{change}</strong>
+      {headline.gap
+        ? `: ${t(headline.gap === 'missing' ? 'ci_status.spend.incomplete' : 'ci_status.spend.no_split')}`
+        : terms?.length
+          ? ': '
+          : null}
       {terms?.map((term, index) => (
         <span key={term}>
           {index > 0 && ' · '}
@@ -145,8 +148,9 @@ function SpendChart({
   const canvasRef = useRef<HTMLDivElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const [upperKey, lowerKey] = LINES[metric];
-  const peak = Math.max(0, ...points.map((point) => point.upper ?? 0));
-  const top = spendAxisTop(peak, INTERVALS);
+  const peak = Math.max(0, ...points.map((point) => Math.max(point.upper ?? 0, point.lower ?? 0)));
+  const intervals = spendAxisTop(peak, 4) < spendAxisTop(peak, 3) ? 4 : 3;
+  const top = spendAxisTop(peak, intervals);
   const x = (index: number) => (points.length > 1 ? (index / (points.length - 1)) * 100 : 50);
   const y = (value: number) => 100 - (value / top) * 100;
   const lines = [
@@ -158,7 +162,7 @@ function SpendChart({
     return last ? y(pick(last)!) : null;
   });
   if (ends[0] !== null && ends[1] !== null && ends[1] - ends[0] < LABEL_GAP) {
-    const middle = (ends[0] + ends[1]) / 2;
+    const middle = Math.min(100 - LABEL_GAP / 2, Math.max(LABEL_GAP / 2, (ends[0] + ends[1]) / 2));
     ends[0] = middle - LABEL_GAP / 2;
     ends[1] = middle + LABEL_GAP / 2;
   }
@@ -192,13 +196,13 @@ function SpendChart({
     tooltip.style.left = `${tooltipLeft((x(active) / 100) * width, width, tooltip.offsetWidth)}px`;
   });
   const value = (amount: number | null) =>
-    amount === null ? t('ci_status.not_reported') : dollars(amount);
+    amount === null ? t('ci_status.not_reported') : dollars(amount, false, 2);
 
   return (
     <figure className={styles.spendChart}>
       <div className={styles.spendPlot}>
         <div className={styles.spendYAxis} aria-hidden="true">
-          {Array.from({ length: INTERVALS + 1 }, (_, index) => (top / INTERVALS) * index).map(
+          {Array.from({ length: intervals + 1 }, (_, index) => (top / intervals) * index).map(
             (amount) => (
               <span key={amount} style={{ top: `${y(amount)}%` }}>
                 {dollars(amount)}
@@ -223,12 +227,12 @@ function SpendChart({
           onPointerDown={onPointer}
           onPointerLeave={() => setActive(null)}
         >
-          {Array.from({ length: INTERVALS + 1 }, (_, index) => (
+          {Array.from({ length: intervals + 1 }, (_, index) => (
             <span
               key={index}
               className={styles.spendGridline}
-              data-base={index === INTERVALS || undefined}
-              style={{ top: `${(index / INTERVALS) * 100}%` }}
+              data-base={index === intervals || undefined}
+              style={{ top: `${(index / intervals) * 100}%` }}
               aria-hidden="true"
             />
           ))}
@@ -335,6 +339,14 @@ export function SpendTrendPanel({ trend }: { trend?: SpendTrend }) {
   const { t } = useFormatters();
   const [metric, setMetric] = useState<SpendMetric>('per_pr');
   const [period, setPeriod] = useState<SpendPeriod>('week');
+  const charts = trend?.repos.map((repo) => {
+    const points = spendSeries(trend, repo.days, metric, period);
+    // The first six trailing windows precede the feed. Keep gaps within the history.
+    return { repo, points: points.filter((point) => point.start >= trend.start) };
+  });
+  const missing = charts?.some(({ points }) =>
+    points.some((point) => point.gap === 'missing' && point.upper !== null)
+  );
   const toggle = <T extends string>(
     name: 'metric' | 'period',
     values: T[],
@@ -357,17 +369,30 @@ export function SpendTrendPanel({ trend }: { trend?: SpendTrend }) {
   );
 
   return (
-    <Section title={t('ci_status.spend.title')} hint={t('ci_status.spend.hint')}>
+    <Section
+      title={t('ci_status.spend.title')}
+      hint={
+        charts?.some(({ points }) =>
+          points.some((p) => p.partial && (p.upper !== null || p.lower !== null))
+        )
+          ? t('ci_status.spend.hint')
+          : undefined
+      }
+    >
       {trend ? (
         <>
           <div className={`${styles.controls} ${styles.spendControls}`}>
             {toggle('metric', METRICS, metric, setMetric)}
             {toggle('period', PERIODS, period, setPeriod)}
-            <span className={styles.spendAxisTitle}>{t(`ci_status.spend.axis_${metric}`)}</span>
+            <span className={styles.spendAxisTitle}>
+              {t(`ci_status.spend.axis_${metric}`)}
+              {metric === 'per_pr' && period === 'day' && ' · ' + t('ci_status.spend.rolling')}
+              {metric === 'per_pr' && ' · ' + t('ci_status.spend.minimum')}
+              {missing && ' · ' + t('ci_status.spend.coverage')}
+            </span>
           </div>
           <div className={styles.spendRepos}>
-            {trend.repos.map((repo) => {
-              const points = spendSeries(trend, repo.days, metric, period);
+            {charts?.map(({ repo, points }) => {
               const drawable = points.some((p) => p.upper !== null || p.lower !== null);
               return (
                 <div key={repo.name} className={styles.spendRepo}>
@@ -379,7 +404,13 @@ export function SpendTrendPanel({ trend }: { trend?: SpendTrend }) {
                     <SpendChart name={repo.name} points={points} metric={metric} period={period} />
                   ) : (
                     <p className={`${styles.spendHeadline} ${styles.muted}`}>
-                      {t('ci_status.spend.no_points')}
+                      {t(
+                        points.length
+                          ? points.every((p) => p.gap === 'few_prs')
+                            ? 'ci_status.spend.gap_few_prs'
+                            : 'ci_status.spend.incomplete'
+                          : 'ci_status.spend.no_points'
+                      )}
                     </p>
                   )}
                 </div>

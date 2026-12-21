@@ -362,7 +362,7 @@
     "not_reported": "未报告",
     "spend": {
       "title": "CI 支出趋势",
-      "hint": "CI 每个产品 PR 的成本是在下降，还是只是我们交付得更少？",
+      "hint": "虚线和空心圆表示当前周期",
       "metric": "指标",
       "metric_per_pr": "每个产品 PR",
       "metric_total": "总支出",
@@ -373,7 +373,7 @@
       "axis_per_pr": "每个产品 PR 的美元（标价）",
       "axis_total": "美元（标价）",
       "line": {
-        "burden": "总负担",
+        "burden": "全部 CI",
         "direct": "直接",
         "total": "总计",
         "overhead": "开销"
@@ -386,6 +386,10 @@
         "overhead_down": "开销减少 {{value}}",
         "overhead_up": "开销增加 {{value}}"
       },
+      "incomplete": "费用数据不完整",
+      "rolling": "滚动 7 天",
+      "minimum": "每点至少 20 个产品 PR",
+      "coverage": "部分时段缺少分支费用",
       "no_split": "产品 PR 不足，无法拆分",
       "no_history": "完整周期不足，暂无法比较",
       "no_points": "历史数据尚不足",
