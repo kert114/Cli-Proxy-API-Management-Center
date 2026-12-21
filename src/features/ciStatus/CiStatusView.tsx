@@ -20,6 +20,7 @@ import {
 } from './ciStatusLogic';
 import { JobFlow, ObservedActivity } from './CiJobFlow';
 import { Delta, Section, Time, type Tone } from './CiStatusParts';
+import { SpendTrendPanel } from './SpendTrendPanel';
 import { useFormatters } from './useCiFormatters';
 import styles from './CiStatusPage.module.scss';
 
@@ -388,6 +389,8 @@ export function CiStatusView({
               )}
             </Section>
           </div>
+
+          <SpendTrendPanel trend={snapshot.spendTrend} />
 
           <Section title={t('ci_status.runs_title')} hint={t('ci_status.runs_hint')}>
             <RunPanel runs={snapshot.runs} now={now} />

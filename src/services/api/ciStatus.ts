@@ -82,6 +82,20 @@ export interface CiLocation {
   when: string;
 }
 
+export interface SpendDay {
+  date: string;
+  total: Num;
+  productBranch: Num;
+  productPrs: Num;
+}
+
+export interface SpendTrend {
+  start: string;
+  end: string;
+  partialDate?: string;
+  repos: { name: string; days: SpendDay[] }[];
+}
+
 export interface CiSnapshot {
   generatedAt: number;
   errors: string[];
@@ -91,6 +105,7 @@ export interface CiSnapshot {
   local: CiLocal[];
   review?: CiReview;
   locations?: CiLocation[];
+  spendTrend?: SpendTrend;
 }
 
 const text = (value: unknown) =>
@@ -104,6 +119,13 @@ const time = (value: unknown) => {
 const texts = (value: unknown) =>
   Array.isArray(value) ? value.flatMap((item) => text(item) ?? []) : [];
 const records = (value: unknown) => (Array.isArray(value) ? value.filter(isRecord) : []);
+
+const isoDate = (value: unknown) => {
+  const date = text(value);
+  return date && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date))
+    ? date
+    : undefined;
+};
 
 const REPO_NAME = /^[A-Za-z0-9_.-]{1,100}$/;
 const RUN_URL =
@@ -169,6 +191,32 @@ function parseWindow(value: Record<string, unknown>): CiWindow | undefined {
   };
 }
 
+function parseSpendTrend(value: unknown): SpendTrend | undefined {
+  if (!isRecord(value)) return undefined;
+  const start = isoDate(value.start);
+  const end = isoDate(value.end);
+  if (!start || !end || start > end) return undefined;
+  const repos = records(value.repos).flatMap((repo) => {
+    const name = repoName(repo.name);
+    if (!name) return [];
+    const days = records(repo.days).flatMap((day) => {
+      const date = isoDate(day.date);
+      return date
+        ? [
+            {
+              date,
+              total: num(day.total),
+              productBranch: num(day.product_branch),
+              productPrs: num(day.product_prs),
+            },
+          ]
+        : [];
+    });
+    return [{ name, days }];
+  });
+  return repos.length ? { start, end, partialDate: isoDate(value.partial_date), repos } : undefined;
+}
+
 function parseRun(value: Record<string, unknown>): CiRun | undefined {
   const repo = repoName(value.repo);
   const workflow = text(value.workflow);
@@ -230,6 +278,7 @@ export function parseCiSnapshot(payload: unknown): CiSnapshot {
           return name && where ? [{ name, where, when: text(item.when) ?? '' }] : [];
         })
       : undefined,
+    spendTrend: parseSpendTrend(payload.spend_trend),
   };
 }
 
