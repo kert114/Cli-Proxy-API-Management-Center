@@ -145,7 +145,7 @@ describe('spend trend points', () => {
     expect(last).toMatchObject({ start: '2026-12-21', partial: true, upper: 7, lower: 4 });
   });
 
-  test('fewer than 20 product PRs or any null input leaves a gap, never 0', () => {
+  test('only the lines that depend on missing inputs or too few PRs have gaps', () => {
     const series = days(
       '2026-11-30',
       22,
@@ -158,13 +158,14 @@ describe('spend trend points', () => {
     const weeks = spendSeries(trend, series, 'per_pr', 'week');
     expect(weeks.map((point) => [point.upper, point.gap])).toEqual([
       [490 / 21, undefined],
-      [null, 'missing'],
+      [490 / 21, 'missing'],
       [null, 'few_prs'],
       [null, 'few_prs'],
     ]);
-    // Total spend has no PR denominator, so few PRs still draw; null inputs do not.
+    expect(weeks[1].lower).toBeNull();
     const totals = spendSeries(trend, series, 'total', 'week');
-    expect(totals.map((point) => point.upper)).toEqual([490, null, 490, 70]);
+    expect(totals.map((point) => point.upper)).toEqual([490, 490, 490, 70]);
+    expect(totals.map((point) => point.lower)).toEqual([280, null, 280, 40]);
   });
 });
 
@@ -199,6 +200,22 @@ describe('spend trend headline', () => {
     expect([headline.current.start, headline.current.end]).toEqual(['2026-12-14', '2026-12-20']);
   });
 
+  test('sums four-decimal prices before rounding the change and its terms', () => {
+    const trend = { start: '2026-12-07', end: '2026-12-20' };
+    const series = [
+      ...days(trend.start, 7, { total: 2, productBranch: 1, productPrs: 3 }),
+      ...days('2026-12-14', 7, { total: 2.0049, productBranch: 1.0025, productPrs: 3 }),
+    ];
+    expect(spendSeries(trend, series, 'total', 'week')[1].upper).toBe(14.0343);
+    const headline = spendHeadline(trend, series, 'week')!;
+    expect(roundSplit(headline.delta!, headline.split!)).toMatchObject({
+      delta: 0.03,
+      prs: 0,
+      perPr: 0.01,
+      overhead: 0.02,
+    });
+  });
+
   test('the three terms add up exactly to the change in spend', () => {
     const trend = parsed();
     for (const repo of trend.repos) {
@@ -207,7 +224,7 @@ describe('spend trend headline', () => {
         expect(headline.split).toBeDefined();
         const { prs, perPr, overhead } = headline.split!;
         expect(prs.den).toBe(perPr.den);
-        expect(prs.num + perPr.num + overhead.num * prs.den).toBe(
+        expect(prs.num + perPr.num + (overhead.num * prs.den) / overhead.den).toBe(
           BigInt(Math.round(headline.delta! * 100)) * prs.den
         );
       }
@@ -262,7 +279,7 @@ describe('spend trend headline', () => {
     });
   });
 
-  test('sums money in cents, so equal totals give the same half-dollar headline', async () => {
+  test('sums money at feed precision, so equal totals give the same half-dollar headline', async () => {
     await i18n.changeLanguage('en');
     // Both previous weeks total $200.50 and the current week $100; floats made one −$100.
     const week = (first: number, last: number) =>
@@ -431,7 +448,7 @@ describe('spend trend panel', () => {
     const markup = renderToStaticMarkup(createElement(SpendTrendPanel, { trend: parsed() }));
     expect(markup).toContain('$ per product PR (list price)');
     const platform = markup.match(
-      /Platform<\/span> <strong>−\$([\d.]+) \(−\d+%\)<\/strong>: <span><span[^>]*>−\$([\d.]+) fewer product PRs.*?−\$([\d.]+) cheaper per PR.*?−\$([\d.]+) less overhead/
+      /Platform<\/span> Total spend <strong>−\$([\d.]+) \(−\d+%\)<\/strong>: <span><span[^>]*>−\$([\d.]+) fewer product PRs.*?−\$([\d.]+) cheaper per PR.*?−\$([\d.]+) less overhead/
     )!;
     const [total, ...parts] = platform.slice(1).map((text) => Math.round(Number(text) * 100));
     expect(parts.reduce((sum, part) => sum + part, 0)).toBe(total);
@@ -440,6 +457,16 @@ describe('spend trend panel', () => {
     expect(markup).toContain('aria-pressed="true"><span>Per product PR');
     expect(markup).toContain('aria-pressed="true"><span>Week');
     expect(markup).toContain('Overhead = development pushes');
+  });
+
+  test('missing branch history keeps all CI visible and explains the unavailable split', async () => {
+    await i18n.changeLanguage('en');
+    const series = days('2026-12-07', 14, { total: 14, productBranch: null, productPrs: 4 });
+    const trend = { start: '2026-12-07', end: '2026-12-20', repos: [{ name: 'x', days: series }] };
+    const markup = renderToStaticMarkup(createElement(SpendTrendPanel, { trend }));
+    expect(markup).toContain('All CI');
+    expect(markup).toContain('Incomplete cost data');
+    expect(markup).not.toContain('Not enough product PRs');
   });
 
   test('a term worth $0 is left out and the wording follows its sign', async () => {
@@ -549,7 +576,7 @@ describe('spend trend panel', () => {
       ],
     };
     const markup = renderToStaticMarkup(createElement(SpendTrendPanel, { trend }));
-    expect(markup).toContain('Not enough history yet');
+    expect(markup).toContain('Under 20 product PRs');
     expect(markup).not.toContain('<svg');
   });
 

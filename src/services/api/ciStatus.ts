@@ -207,7 +207,7 @@ function parseSpendTrend(value: unknown): SpendTrend | undefined {
               date,
               total: num(day.total),
               productBranch: num(day.product_branch),
-              productPrs: num(day.product_prs),
+              productPrs: Number.isSafeInteger(day.product_prs) ? num(day.product_prs) : null,
             },
           ]
         : [];

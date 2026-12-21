@@ -363,7 +363,7 @@
     "not_reported": "Not reported",
     "spend": {
       "title": "CI spend trend",
-      "hint": "Is CI getting cheaper per product PR, or are we shipping less?",
+      "hint": "Dashed lines and open circles show the current period",
       "metric": "Metric",
       "metric_per_pr": "Per product PR",
       "metric_total": "Total spend",
@@ -374,7 +374,7 @@
       "axis_per_pr": "$ per product PR (list price)",
       "axis_total": "$ (list price)",
       "line": {
-        "burden": "Burden",
+        "burden": "All CI",
         "direct": "Direct",
         "total": "Total",
         "overhead": "Overhead"
@@ -387,6 +387,10 @@
         "overhead_down": "{{value}} less overhead",
         "overhead_up": "{{value}} more overhead"
       },
+      "incomplete": "Incomplete cost data",
+      "rolling": "7-day rolling",
+      "minimum": "20+ product PRs per point",
+      "coverage": "Branch costs missing for some periods",
       "no_split": "Not enough product PRs to split",
       "no_history": "Not enough complete periods to compare yet",
       "no_points": "Not enough history yet",
