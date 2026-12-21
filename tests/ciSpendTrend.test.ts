@@ -279,6 +279,37 @@ describe('spend trend headline', () => {
     }
   });
 
+  test('only float noise counts as a half, not a genuine value just under it', () => {
+    // Product PRs 90 → 151, direct $90.61 → $152.65, total $150 → $300: per-PR term $0.49999963.
+    const week = (start: string, prs: number, direct: number, total: number) =>
+      days(
+        start,
+        7,
+        { total: 0, productBranch: 0, productPrs: 0 },
+        { [start]: { total, productBranch: direct, productPrs: prs } }
+      );
+    const a = (start: string) => week(start, 90, 90.61, 150);
+    const b = (start: string) => week(start, 151, 152.65, 300);
+    const trend = { start: '2026-12-07', end: '2026-12-20' };
+    for (const [series, sign] of [
+      [[...a('2026-12-07'), ...b('2026-12-14')], 1],
+      [[...b('2026-12-07'), ...a('2026-12-14')], -1],
+    ] as const) {
+      const headline = spendHeadline(trend, [...series], 'week')!;
+      expect(roundSplit(headline.delta!, headline.split!)).toMatchObject({
+        delta: sign * 150,
+        prs: sign * 62,
+        overhead: sign * 88,
+      });
+      expect(roundSplit(headline.delta!, headline.split!).perPr).toBeCloseTo(0, 9);
+    }
+    // ±$50 against $10,000.01 is 0.4999995%, which shows as 0%.
+    for (const total of [10_050.01, 9_950.01]) {
+      const series = [...week('2026-12-07', 30, 1, 10_000.01), ...week('2026-12-14', 30, 1, total)];
+      expect(Math.abs(spendHeadline(trend, series, 'week')!.percent!)).toBe(0);
+    }
+  });
+
   test('needs two complete periods', () => {
     const series = days('2026-12-14', 8, { total: 10, productBranch: 4, productPrs: 30 });
     expect(spendHeadline({ start: '2026-12-14', end: '2026-12-21' }, series, 'week')).toBeNull();
