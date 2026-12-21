@@ -209,8 +209,12 @@ export function spendHeadline(
   };
 }
 
-/** Rounds half away from zero, as `Intl.NumberFormat` does, so −$100.50 and +$100.50 match. */
-export const roundAway = (value: number) => Math.sign(value) * Math.round(Math.abs(value));
+/**
+ * Rounds half away from zero, as `Intl.NumberFormat` does, so −$100.50 and +$100.50 match. Snaps
+ * to 1e-6 first so float noise such as −0.4999999999999982 rounds as the −0.5 it stands for.
+ */
+export const roundAway = (value: number) =>
+  Math.sign(value) * Math.round(Math.round(Math.abs(value) * 1e6) / 1e6);
 
 /** Shared precision for a change and its split: whole dollars from $100, else cents. */
 export const spendDigits = (delta: number): 0 | 2 =>

@@ -393,9 +393,9 @@
       "compared": "({{current}} 대 {{previous}})",
       "trailing": "7일: {{range}}",
       "product_prs": "제품 PR",
-      "gap_missing": "점 없음: 이 구간에 보고되지 않은 날이 있음",
-      "gap_few_prs": "점 없음: 이 구간의 제품 PR이 20개 미만",
-      "partial": "진행 중: 헤드라인에서 제외",
+      "gap_missing": "보고되지 않은 날 있음",
+      "gap_few_prs": "제품 PR 20개 미만",
+      "partial": "진행 중, 헤드라인 제외",
       "chart_label": "{{repo}} CI 비용, {{metric}}, {{period}} 단위. 화살표 키로 각 점을 확인하세요.",
       "footnote": "제품 = development에 병합된 PR(test/ci/perf/docs/chore 제목과 자동화 제외). 오버헤드 = development 푸시, 유지보수 및 미병합 브랜치, GitHub 호스팅 러너.",
       "not_reported": "비용 추세가 아직 보고되지 않았습니다."

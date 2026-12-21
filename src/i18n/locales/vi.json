@@ -393,9 +393,9 @@
       "compared": "({{current}} so với {{previous}})",
       "trailing": "7 ngày: {{range}}",
       "product_prs": "PR sản phẩm",
-      "gap_missing": "Không có điểm: một ngày trong cửa sổ này chưa được báo cáo",
-      "gap_few_prs": "Không có điểm: dưới 20 PR sản phẩm trong cửa sổ này",
-      "partial": "Đang diễn ra: không tính vào tiêu đề",
+      "gap_missing": "Có ngày chưa báo cáo",
+      "gap_few_prs": "Dưới 20 PR sản phẩm",
+      "partial": "Đang diễn ra, ngoài tiêu đề",
       "chart_label": "Chi phí CI {{repo}}, {{metric}} theo {{period}}. Dùng phím mũi tên để xem từng điểm.",
       "footnote": "Sản phẩm = PR được merge vào development, trừ tiêu đề test/ci/perf/docs/chore và tự động hóa. Chi phí phụ = push lên development, bảo trì và nhánh chưa merge, runner do GitHub lưu trữ.",
       "not_reported": "Chưa có báo cáo xu hướng chi phí."

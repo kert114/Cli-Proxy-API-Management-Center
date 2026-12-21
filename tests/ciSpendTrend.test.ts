@@ -366,6 +366,35 @@ describe('spend trend panel', () => {
     expect(markup).toContain('−$101 less overhead');
   });
 
+  test('a half-dollar per-PR term survives float noise whatever the daily split', async () => {
+    await i18n.changeLanguage('en');
+    // 21 PRs a week; total $275 → $125, direct $100 → $99.50. Floats made the per-PR term −0.4999….
+    const previous = days(
+      '2026-12-07',
+      7,
+      { total: 39, productBranch: 14, productPrs: 3 },
+      { '2026-12-13': { total: 41, productBranch: 16 } }
+    );
+    const current = (direct: number, last: number) =>
+      days(
+        '2026-12-14',
+        7,
+        { total: 18, productBranch: direct, productPrs: 3 },
+        { '2026-12-20': { total: 17, productBranch: last } }
+      );
+    const trend = { start: '2026-12-07', end: '2026-12-20' };
+    for (const week of [current(14.02, 15.38), current(14.25, 14)]) {
+      const markup = renderToStaticMarkup(
+        createElement(SpendTrendPanel, {
+          trend: { ...trend, repos: [{ name: 'x', days: [...previous, ...week] }] },
+        })
+      );
+      expect(markup).toContain('<strong>−$150 (−55%)</strong>');
+      expect(markup).toContain('−$1 cheaper per PR');
+      expect(markup).toContain('−$149 less overhead');
+    }
+  });
+
   test('a series with no drawable values shows a note instead of an empty chart', async () => {
     await i18n.changeLanguage('en');
     // Two full weeks, but 7 product PRs a week is below the per-PR minimum, so every point is a gap.
