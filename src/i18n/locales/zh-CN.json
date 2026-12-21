@@ -379,12 +379,12 @@
         "overhead": "开销"
       },
       "split": {
-        "prs_down": "产品 PR 减少 {{value}}",
-        "prs_up": "产品 PR 增加 {{value}}",
-        "per_pr_down": "每个 PR 更便宜 {{value}}",
-        "per_pr_up": "每个 PR 更贵 {{value}}",
-        "overhead_down": "开销减少 {{value}}",
-        "overhead_up": "开销增加 {{value}}"
+        "prs_down": "因产品 PR 减少 {{value}}",
+        "prs_up": "因产品 PR 增加 {{value}}",
+        "per_pr_down": "因 PR 单价下降 {{value}}",
+        "per_pr_up": "因 PR 单价上升 {{value}}",
+        "overhead_down": "因开销减少 {{value}}",
+        "overhead_up": "因开销增加 {{value}}"
       },
       "incomplete": "费用数据不完整",
       "rolling": "滚动 7 天",
@@ -396,7 +396,7 @@
       "compared": "（{{current}} 对比 {{previous}}）",
       "trailing": "7 天：{{range}}",
       "product_prs": "产品 PR",
-      "gap_missing": "有一天未上报",
+      "gap_missing": "数据不全",
       "gap_few_prs": "产品 PR 少于 20 个",
       "partial": "进行中，不计入标题",
       "chart_label": "{{repo}} CI 支出，{{metric}}，按{{period}}。使用方向键逐点查看。",

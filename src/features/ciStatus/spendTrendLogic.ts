@@ -117,7 +117,7 @@ export function spendPoint(sums: SpendSums, window: SpendWindow, metric: SpendMe
   const point = { ...window, prs, upper: null, lower: null };
   if (metric === 'total') {
     if (total === null || branch === null) return { ...point, upper: total, gap: 'missing' };
-    return { ...point, upper: total, lower: total - branch };
+    return { ...point, upper: total, lower: (units(total) - units(branch)) / 10_000 };
   }
   if (prs === null) return { ...point, gap: 'missing' };
   if (prs < MIN_PRODUCT_PRS) return { ...point, gap: 'few_prs' };

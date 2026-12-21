@@ -387,12 +387,12 @@
         "overhead": "Накладные"
       },
       "split": {
-        "prs_down": "{{value}}: меньше продуктовых PR",
-        "prs_up": "{{value}}: больше продуктовых PR",
-        "per_pr_down": "{{value}}: дешевле на PR",
-        "per_pr_up": "{{value}}: дороже на PR",
-        "overhead_down": "{{value}}: меньше накладных",
-        "overhead_up": "{{value}}: больше накладных"
+        "prs_down": "{{value}} из-за сокращения числа продуктовых PR",
+        "prs_up": "{{value}} из-за роста числа продуктовых PR",
+        "per_pr_down": "{{value}} за счёт удешевления PR",
+        "per_pr_up": "{{value}} из-за удорожания PR",
+        "overhead_down": "{{value}} за счёт снижения накладных расходов",
+        "overhead_up": "{{value}} из-за роста накладных расходов"
       },
       "incomplete": "Неполные данные о расходах",
       "rolling": "За 7 дней",
@@ -404,7 +404,7 @@
       "compared": "({{current}} против {{previous}})",
       "trailing": "7 дней: {{range}}",
       "product_prs": "Продуктовые PR",
-      "gap_missing": "Есть день без данных",
+      "gap_missing": "Неполные данные",
       "gap_few_prs": "Меньше 20 продуктовых PR",
       "partial": "Идёт, не в заголовке",
       "chart_label": "Затраты на CI {{repo}}, {{metric}}, период: {{period}}. Стрелки переключают точки.",

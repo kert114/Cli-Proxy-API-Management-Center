@@ -139,6 +139,11 @@ describe('spend trend points', () => {
     expect(point.gap).toBeUndefined();
   });
 
+  test('overhead preserves a half-cent tie for tooltip rounding', () => {
+    const series = days('2026-11-30', 1, { total: 15.774, productBranch: 3.479, productPrs: 1 });
+    expect(spendSeries(trend, series, 'total', 'day')[0].lower).toBe(12.295);
+  });
+
   test('the in-progress week sums the days reported so far and is marked partial', () => {
     const series = days('2026-11-30', 22, { total: 7, productBranch: 3, productPrs: 1 });
     const last = spendSeries(trend, series, 'total', 'week').at(-1)!;
@@ -448,7 +453,7 @@ describe('spend trend panel', () => {
     const markup = renderToStaticMarkup(createElement(SpendTrendPanel, { trend: parsed() }));
     expect(markup).toContain('$ per product PR (list price)');
     const platform = markup.match(
-      /Platform<\/span> Total spend <strong>−\$([\d.]+) \(−\d+%\)<\/strong>: <span><span[^>]*>−\$([\d.]+) fewer product PRs.*?−\$([\d.]+) cheaper per PR.*?−\$([\d.]+) less overhead/
+      /Platform<\/span> Total spend <strong>−\$([\d.]+) \(−\d+%\)<\/strong>: <span><span[^>]*>−\$([\d.]+) from fewer product PRs.*?−\$([\d.]+) from cheaper PRs.*?−\$([\d.]+) from less overhead/
     )!;
     const [total, ...parts] = platform.slice(1).map((text) => Math.round(Number(text) * 100));
     expect(parts.reduce((sum, part) => sum + part, 0)).toBe(total);
@@ -487,9 +492,9 @@ describe('spend trend panel', () => {
     };
     const markup = renderToStaticMarkup(createElement(SpendTrendPanel, { trend }));
     expect(markup).toContain('<strong>+$14.00 (+11%)</strong>: <span><span');
-    expect(markup).toContain('+$14.00 more overhead');
+    expect(markup).toContain('+$14.00 from more overhead');
     expect(markup).not.toContain('product PRs<');
-    expect(markup).not.toContain('per PR<');
+    expect(markup).not.toMatch(/from (cheaper|costlier) PRs/);
   });
 
   test('a range too short for a full week shows a note instead of a chart', async () => {
@@ -530,7 +535,7 @@ describe('spend trend panel', () => {
     };
     const markup = renderToStaticMarkup(createElement(SpendTrendPanel, { trend }));
     expect(markup).toContain('<strong>−$101 (−50%)</strong>');
-    expect(markup).toContain('−$101 less overhead');
+    expect(markup).toContain('−$101 from less overhead');
   });
 
   test('a half-dollar per-PR term survives float noise whatever the daily split', async () => {
@@ -557,8 +562,8 @@ describe('spend trend panel', () => {
         })
       );
       expect(markup).toContain('<strong>−$150 (−55%)</strong>');
-      expect(markup).toContain('−$1 cheaper per PR');
-      expect(markup).toContain('−$149 less overhead');
+      expect(markup).toContain('−$1 from cheaper PRs');
+      expect(markup).toContain('−$149 from less overhead');
     }
   });
 
