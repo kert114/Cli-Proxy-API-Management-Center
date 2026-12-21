@@ -384,10 +384,12 @@
         "prs_up": "{{value}} more product PRs",
         "per_pr_down": "{{value}} cheaper per PR",
         "per_pr_up": "{{value}} costlier per PR",
-        "overhead": "{{value}} overhead"
+        "overhead_down": "{{value}} less overhead",
+        "overhead_up": "{{value}} more overhead"
       },
       "no_split": "Not enough product PRs to split",
       "no_history": "Not enough complete periods to compare yet",
+      "no_points": "Not enough history yet",
       "compared": "({{current}} vs {{previous}})",
       "trailing": "7 days: {{range}}",
       "product_prs": "Product PRs",

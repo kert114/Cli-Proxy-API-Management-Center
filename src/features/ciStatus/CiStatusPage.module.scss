@@ -1062,7 +1062,7 @@ code.chip {
 
 .spendChart {
   --spend-height: 120px;
-  --upper: var(--text-tertiary);
+  --upper: var(--text-secondary);
   --lower: var(--text-primary);
   margin: 0;
 }
@@ -1090,7 +1090,7 @@ code.chip {
 
 .spendYAxis {
   width: 40px;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
 
   span {
     right: 0;
@@ -1106,14 +1106,17 @@ code.chip {
   }
 }
 
+// Both line colours are close in lightness, so width tells them apart; dashes mean in progress.
 .spendChart [data-line='burden'],
 .spendChart [data-line='total'] {
   --line: var(--upper);
+  --line-width: 1.5px;
 }
 
 .spendChart [data-line='direct'],
 .spendChart [data-line='overhead'] {
   --line: var(--lower);
+  --line-width: 3px;
 }
 
 .spendLabels span {
@@ -1144,7 +1147,7 @@ code.chip {
   path {
     fill: none;
     stroke: var(--line);
-    stroke-width: 2;
+    stroke-width: var(--line-width);
     stroke-linecap: round;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
@@ -1183,7 +1186,7 @@ code.chip {
 
 .spendSwatch {
   width: 10px;
-  height: 2px;
+  height: var(--line-width);
   border-radius: 1px;
   background: var(--line);
 }
@@ -1245,7 +1248,7 @@ code.chip {
   height: 16px;
   margin: 4px 64px 0 46px;
   font-size: 11px;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 
   span {

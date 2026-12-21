@@ -384,10 +384,12 @@
         "prs_up": "{{value}} nhiều PR sản phẩm hơn",
         "per_pr_down": "{{value}} rẻ hơn mỗi PR",
         "per_pr_up": "{{value}} đắt hơn mỗi PR",
-        "overhead": "{{value}} chi phí phụ"
+        "overhead_down": "{{value}} ít chi phí phụ hơn",
+        "overhead_up": "{{value}} nhiều chi phí phụ hơn"
       },
       "no_split": "Không đủ PR sản phẩm để tách",
       "no_history": "Chưa đủ chu kỳ hoàn chỉnh để so sánh",
+      "no_points": "Chưa đủ dữ liệu lịch sử",
       "compared": "({{current}} so với {{previous}})",
       "trailing": "7 ngày: {{range}}",
       "product_prs": "PR sản phẩm",

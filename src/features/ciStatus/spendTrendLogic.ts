@@ -22,7 +22,7 @@ function datesBetween(start: string, end: string) {
 export interface SpendWindow {
   start: string;
   end: string;
-  /** Contains the incomplete day or runs past the reported range. */
+  /** Contains the in-progress day reported as `partial_date`. */
   partial: boolean;
 }
 
@@ -81,8 +81,9 @@ function periodEnd(start: string, period: 'week' | 'month') {
 
 /**
  * Windows for one chart. Weeks run Monday to Sunday and months are calendar months, both UTC;
- * a week or month cut off by the start of the range is left out. Day windows are single days,
- * or the trailing seven days ending that day when `trailing` is set.
+ * a week or month cut off by the start or end of the range is left out, except the one holding
+ * `partial_date`, which is kept and marked partial. Day windows are single days, or the trailing
+ * seven days ending that day when `trailing` is set.
  */
 export function spendWindows(
   trend: Pick<SpendTrend, 'start' | 'end' | 'partialDate'>,
@@ -90,10 +91,7 @@ export function spendWindows(
   trailing = false
 ): SpendWindow[] {
   const partial = (window: { start: string; end: string }) =>
-    window.end > trend.end ||
-    (trend.partialDate !== undefined &&
-      window.start <= trend.partialDate &&
-      trend.partialDate <= window.end);
+    !!trend.partialDate && window.start <= trend.partialDate && trend.partialDate <= window.end;
   const dates = datesBetween(trend.start, trend.end);
   if (period === 'day') {
     return dates.map((end) => {
@@ -107,7 +105,8 @@ export function spendWindows(
     .map((start) => {
       const end = periodEnd(start, period);
       return { start, end, partial: partial({ start, end }) };
-    });
+    })
+    .filter((window) => window.partial || window.end <= trend.end);
 }
 
 export function spendPoint(sums: SpendSums, window: SpendWindow, metric: SpendMetric): SpendPoint {
@@ -200,6 +199,31 @@ export function spendHeadline(
       perPr: (d2 - d1) * ((now.prs + before.prs) / 2),
       overhead: now.total! - now.branch - (before.total! - before.branch),
     },
+  };
+}
+
+export interface RoundedSplit extends SpendSplit {
+  delta: number;
+  digits: 0 | 2;
+}
+
+/**
+ * Rounds the change and its split to one shared precision (whole dollars from $100, else cents)
+ * so the shown terms add up exactly to the shown change; the rounding residual goes to overhead.
+ */
+export function roundSplit(delta: number, split: SpendSplit): RoundedSplit {
+  const digits = Math.abs(delta) >= 100 ? 0 : 2;
+  const unit = 10 ** digits;
+  const units = (value: number) => Math.round(value * unit);
+  const prs = units(split.prs);
+  const perPr = units(split.perPr);
+  const overhead = units(delta) - prs - perPr;
+  return {
+    digits,
+    delta: units(delta) / unit,
+    prs: prs / unit,
+    perPr: perPr / unit,
+    overhead: overhead / unit,
   };
 }
 

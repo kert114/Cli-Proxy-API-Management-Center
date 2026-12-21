@@ -5,6 +5,7 @@ import i18n from '../src/i18n/index';
 import { parseCiSnapshot, type SpendDay } from '../src/services/api/ciStatus';
 import {
   addDays,
+  roundSplit,
   spendHeadline,
   spendSeries,
   spendWindows,
@@ -88,9 +89,14 @@ describe('spend trend periods', () => {
     expect(windows.every((window) => !window.partial)).toBe(true);
   });
 
-  test('a period running past the reported end is partial even without partial_date', () => {
-    const [, last] = spendWindows({ start: '2026-11-01', end: '2026-12-10' }, 'month');
-    expect(last.partial).toBe(true);
+  test('without partial_date a period cut off by the reported end is left out, not dashed', () => {
+    const months = spendWindows({ start: '2026-11-01', end: '2026-12-10' }, 'month');
+    expect(months).toEqual([{ start: '2026-11-01', end: '2026-11-30', partial: false }]);
+    const weeks = spendWindows({ start: '2026-11-30', end: '2026-12-17' }, 'week');
+    expect(weeks.map(({ start, partial }) => [start, partial])).toEqual([
+      ['2026-11-30', false],
+      ['2026-12-07', false],
+    ]);
   });
 });
 
@@ -212,6 +218,20 @@ describe('spend trend headline', () => {
     expect(headline.split).toBeUndefined();
   });
 
+  test('shown amounts share one precision and the terms add up exactly to the change', () => {
+    expect(roundSplit(-31.72, { prs: -9.594, perPr: -7.126, overhead: -15.0 })).toEqual({
+      digits: 2,
+      delta: -31.72,
+      prs: -9.59,
+      perPr: -7.13,
+      overhead: -15,
+    });
+    // Rounding residual lands in overhead: 1234 = 400 + 600 + 234, not 400 + 600 + 235.
+    const big = roundSplit(1234.4, { prs: 400.4, perPr: 600.4, overhead: 233.6 });
+    expect(big).toMatchObject({ digits: 0, delta: 1234, prs: 400, perPr: 600, overhead: 234 });
+    expect(big.prs + big.perPr + big.overhead).toBe(big.delta);
+  });
+
   test('needs two complete periods', () => {
     const series = days('2026-12-14', 8, { total: 10, productBranch: 4, productPrs: 30 });
     expect(spendHeadline({ start: '2026-12-14', end: '2026-12-21' }, series, 'week')).toBeNull();
@@ -223,14 +243,56 @@ describe('spend trend panel', () => {
     await i18n.changeLanguage('en');
     const markup = renderToStaticMarkup(createElement(SpendTrendPanel, { trend: parsed() }));
     expect(markup).toContain('$ per product PR (list price)');
-    expect(markup).toMatch(
-      /Platform<\/span> <strong>−\$\d+ \(−\d+%\)<\/strong>: <span><span[^>]*>−\$[\d.]+ fewer product PRs/
-    );
+    const platform = markup.match(
+      /Platform<\/span> <strong>−\$([\d.]+) \(−\d+%\)<\/strong>: <span><span[^>]*>−\$([\d.]+) fewer product PRs.*?−\$([\d.]+) cheaper per PR.*?−\$([\d.]+) less overhead/
+    )!;
+    const [total, ...parts] = platform.slice(1).map((text) => Math.round(Number(text) * 100));
+    expect(parts.reduce((sum, part) => sum + part, 0)).toBe(total);
     expect(markup).toContain('Pipelines');
     expect(markup.match(/role="group" aria-label="[^"]+CI spend/g)).toHaveLength(2);
     expect(markup).toContain('aria-pressed="true"><span>Per product PR');
     expect(markup).toContain('aria-pressed="true"><span>Week');
     expect(markup).toContain('Overhead = development pushes');
+  });
+
+  test('a term worth $0 is left out and the wording follows its sign', async () => {
+    await i18n.changeLanguage('en');
+    // Week of 12-07: 21 PRs, $84 direct, $126 total. Week of 12-14: same PRs and direct, more overhead.
+    const series = days(
+      '2026-12-07',
+      14,
+      { total: 18, productBranch: 12, productPrs: 3 },
+      Object.fromEntries(
+        Array.from({ length: 7 }, (_, i) => [addDays('2026-12-14', i), { total: 20 }])
+      )
+    );
+    const trend = {
+      start: '2026-12-07',
+      end: '2026-12-20',
+      repos: [{ name: 'ai-brain-platform', days: series }],
+    };
+    const markup = renderToStaticMarkup(createElement(SpendTrendPanel, { trend }));
+    expect(markup).toContain('<strong>+$14.00 (+11%)</strong>: <span><span');
+    expect(markup).toContain('+$14.00 more overhead');
+    expect(markup).not.toContain('product PRs<');
+    expect(markup).not.toContain('per PR<');
+  });
+
+  test('a range too short for a full week shows a note instead of a chart', async () => {
+    await i18n.changeLanguage('en');
+    const trend = {
+      start: '2026-12-15',
+      end: '2026-12-20',
+      repos: [
+        {
+          name: 'ai-brain-platform',
+          days: days('2026-12-15', 6, { total: 7, productBranch: 3, productPrs: 4 }),
+        },
+      ],
+    };
+    const markup = renderToStaticMarkup(createElement(SpendTrendPanel, { trend }));
+    expect(markup).toContain('Not enough history yet');
+    expect(markup).not.toContain('<svg');
   });
 
   test('says quietly when the feed is not reported', async () => {

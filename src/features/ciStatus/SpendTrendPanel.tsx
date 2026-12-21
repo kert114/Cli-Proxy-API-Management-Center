@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/Button';
 import type { SpendTrend } from '@/services/api/ciStatus';
 import { Section } from './CiStatusParts';
 import {
+  roundSplit,
   spendAxisTop,
   spendHeadline,
   spendSeries,
@@ -34,8 +35,8 @@ function useSpendFormatters() {
   const day = utc({ day: 'numeric', month: 'short' });
   const month = utc({ month: 'short', year: 'numeric' });
   const at = (date: string) => Date.parse(`${date}T00:00:00Z`);
-  const dollars = (value: number, signed = false) => {
-    const digits = Math.abs(value) >= 10 || Number.isInteger(value) ? 0 : 2;
+  const dollars = (value: number, signed = false, fixed?: 0 | 2) => {
+    const digits = fixed ?? (Math.abs(value) >= 10 || Number.isInteger(value) ? 0 : 2);
     const text = new Intl.NumberFormat(locale, {
       style: 'currency',
       currency: 'USD',
@@ -61,30 +62,34 @@ function Headline({ headline, period }: { headline: SpendHeadline | null; period
   const { t, dollars, label } = useSpendFormatters();
   if (!headline) return <span className={styles.muted}>{t('ci_status.spend.no_history')}</span>;
   const { delta, percent, split } = headline;
+  const rounded = delta !== null && split ? roundSplit(delta, split) : null;
+  const percentText =
+    percent !== null ? ` (${percent > 0 ? '+' : percent < 0 ? '−' : ''}${Math.abs(percent)}%)` : '';
   const change =
     delta === null
       ? t('ci_status.not_reported')
-      : `${dollars(delta, true)}${percent !== null ? ` (${percent > 0 ? '+' : percent < 0 ? '−' : ''}${Math.abs(percent)}%)` : ''}`;
-  const part = (key: string, value: number) =>
-    t(`ci_status.spend.split.${key}_${value > 0 ? 'up' : 'down'}`, {
-      value: dollars(value, true),
-    });
+      : `${dollars(delta, true, Math.abs(delta) >= 100 ? 0 : 2)}${percentText}`;
+  // A term that rounds to $0 is left out; the remaining terms still sum to the shown change.
+  const terms = rounded
+    ? (['prs', 'per_pr', 'overhead'] as const)
+        .map((key) => [key, rounded[key === 'per_pr' ? 'perPr' : key]] as const)
+        .filter(([, value]) => value !== 0)
+        .map(([key, value]) =>
+          t(`ci_status.spend.split.${key}_${value > 0 ? 'up' : 'down'}`, {
+            value: dollars(value, true, rounded.digits),
+          })
+        )
+    : null;
   return (
     <>
       <strong>{change}</strong>
-      {': '}
-      {split
-        ? [
-            part('prs', split.prs),
-            part('per_pr', split.perPr),
-            t('ci_status.spend.split.overhead', { value: dollars(split.overhead, true) }),
-          ].map((term, index) => (
-            <span key={term}>
-              {index > 0 && ' · '}
-              <span className={styles.spendTerm}>{term}</span>
-            </span>
-          ))
-        : t('ci_status.spend.no_split')}{' '}
+      {terms === null ? `: ${t('ci_status.spend.no_split')}` : terms.length > 0 && ': '}
+      {terms?.map((term, index) => (
+        <span key={term}>
+          {index > 0 && ' · '}
+          <span className={styles.spendTerm}>{term}</span>
+        </span>
+      ))}{' '}
       <span className={styles.muted}>
         {t('ci_status.spend.compared', {
           current: label(headline.current, period),
@@ -328,20 +333,24 @@ export function SpendTrendPanel({ trend }: { trend?: SpendTrend }) {
             <span className={styles.spendAxisTitle}>{t(`ci_status.spend.axis_${metric}`)}</span>
           </div>
           <div className={styles.spendRepos}>
-            {trend.repos.map((repo) => (
-              <div key={repo.name} className={styles.spendRepo}>
-                <p className={styles.spendHeadline}>
-                  <span className={styles.spendRepoName}>{repoLabel(repo.name)}</span>{' '}
-                  <Headline headline={spendHeadline(trend, repo.days, period)} period={period} />
-                </p>
-                <SpendChart
-                  name={repo.name}
-                  points={spendSeries(trend, repo.days, metric, period)}
-                  metric={metric}
-                  period={period}
-                />
-              </div>
-            ))}
+            {trend.repos.map((repo) => {
+              const points = spendSeries(trend, repo.days, metric, period);
+              return (
+                <div key={repo.name} className={styles.spendRepo}>
+                  <p className={styles.spendHeadline}>
+                    <span className={styles.spendRepoName}>{repoLabel(repo.name)}</span>{' '}
+                    <Headline headline={spendHeadline(trend, repo.days, period)} period={period} />
+                  </p>
+                  {points.length ? (
+                    <SpendChart name={repo.name} points={points} metric={metric} period={period} />
+                  ) : (
+                    <p className={`${styles.spendHeadline} ${styles.muted}`}>
+                      {t('ci_status.spend.no_points')}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
           </div>
           <p className={styles.spendFootnote}>{t('ci_status.spend.footnote')}</p>
         </>

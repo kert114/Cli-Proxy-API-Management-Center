@@ -383,10 +383,12 @@
         "prs_up": "产品 PR 增加 {{value}}",
         "per_pr_down": "每个 PR 更便宜 {{value}}",
         "per_pr_up": "每个 PR 更贵 {{value}}",
-        "overhead": "开销 {{value}}"
+        "overhead_down": "开销减少 {{value}}",
+        "overhead_up": "开销增加 {{value}}"
       },
       "no_split": "产品 PR 不足，无法拆分",
       "no_history": "完整周期不足，暂无法比较",
+      "no_points": "历史数据尚不足",
       "compared": "（{{current}} 对比 {{previous}}）",
       "trailing": "7 天：{{range}}",
       "product_prs": "产品 PR",
