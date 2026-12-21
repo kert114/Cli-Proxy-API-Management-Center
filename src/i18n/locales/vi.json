@@ -380,12 +380,12 @@
         "overhead": "Chi phí phụ"
       },
       "split": {
-        "prs_down": "{{value}} ít PR sản phẩm hơn",
-        "prs_up": "{{value}} nhiều PR sản phẩm hơn",
-        "per_pr_down": "{{value}} rẻ hơn mỗi PR",
-        "per_pr_up": "{{value}} đắt hơn mỗi PR",
-        "overhead_down": "{{value}} ít chi phí phụ hơn",
-        "overhead_up": "{{value}} nhiều chi phí phụ hơn"
+        "prs_down": "{{value}} do ít PR sản phẩm hơn",
+        "prs_up": "{{value}} do nhiều PR sản phẩm hơn",
+        "per_pr_down": "{{value}} do PR rẻ hơn",
+        "per_pr_up": "{{value}} do PR đắt hơn",
+        "overhead_down": "{{value}} do chi phí phụ giảm",
+        "overhead_up": "{{value}} do chi phí phụ tăng"
       },
       "incomplete": "Thiếu dữ liệu chi phí",
       "rolling": "7 ngày gần nhất",
@@ -397,7 +397,7 @@
       "compared": "({{current}} so với {{previous}})",
       "trailing": "7 ngày: {{range}}",
       "product_prs": "PR sản phẩm",
-      "gap_missing": "Có ngày chưa báo cáo",
+      "gap_missing": "Thiếu dữ liệu",
       "gap_few_prs": "Dưới 20 PR sản phẩm",
       "partial": "Đang diễn ra, ngoài tiêu đề",
       "chart_label": "Chi phí CI {{repo}}, {{metric}} theo {{period}}. Dùng phím mũi tên để xem từng điểm.",

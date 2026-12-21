@@ -380,12 +380,12 @@
         "overhead": "오버헤드"
       },
       "split": {
-        "prs_down": "{{value}} 제품 PR 감소",
-        "prs_up": "{{value}} 제품 PR 증가",
-        "per_pr_down": "{{value}} PR당 절감",
-        "per_pr_up": "{{value}} PR당 증가",
-        "overhead_down": "{{value}} 오버헤드 감소",
-        "overhead_up": "{{value}} 오버헤드 증가"
+        "prs_down": "제품 PR 감소로 {{value}}",
+        "prs_up": "제품 PR 증가로 {{value}}",
+        "per_pr_down": "PR 단가 하락으로 {{value}}",
+        "per_pr_up": "PR 단가 상승으로 {{value}}",
+        "overhead_down": "오버헤드 감소로 {{value}}",
+        "overhead_up": "오버헤드 증가로 {{value}}"
       },
       "incomplete": "비용 데이터 불완전",
       "rolling": "최근 7일",
@@ -397,7 +397,7 @@
       "compared": "({{current}} 대 {{previous}})",
       "trailing": "7일: {{range}}",
       "product_prs": "제품 PR",
-      "gap_missing": "보고되지 않은 날 있음",
+      "gap_missing": "일부 데이터 누락",
       "gap_few_prs": "제품 PR 20개 미만",
       "partial": "진행 중, 헤드라인 제외",
       "chart_label": "{{repo}} CI 비용, {{metric}}, {{period}} 단위. 화살표 키로 각 점을 확인하세요.",
