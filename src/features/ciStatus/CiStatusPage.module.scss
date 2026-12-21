@@ -1024,6 +1024,12 @@ code.chip {
   :global(.btn) {
     white-space: nowrap;
   }
+
+  // --text-secondary on the toggle track is 4.48:1 in light; a fifth of primary lifts it to 5.4:1
+  // (9.9:1 dark) while staying quieter than the selected option.
+  :global(.btn.btn-ghost) {
+    color: color-mix(in srgb, var(--text-secondary) 80%, var(--text-primary));
+  }
 }
 
 .spendTerm {
@@ -1106,7 +1112,8 @@ code.chip {
   }
 }
 
-// Both line colours are close in lightness, so width tells them apart; dashes mean in progress.
+// Both line colours are close in lightness, so width tells them apart; dashes and hollow
+// markers mean in progress.
 .spendChart [data-line='burden'],
 .spendChart [data-line='total'] {
   --line: var(--upper);
@@ -1184,6 +1191,17 @@ code.chip {
   background: var(--line);
 }
 
+.spendPartial {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg-primary);
+  pointer-events: none;
+}
+
 .spendSwatch {
   width: 10px;
   height: var(--line-width);
@@ -1209,14 +1227,6 @@ code.chip {
   backdrop-filter: var(--glass-backdrop-filter);
   box-shadow: var(--shadow);
   pointer-events: none;
-
-  &[data-side='right'] {
-    transform: translateX(10px);
-  }
-
-  &[data-side='left'] {
-    transform: translateX(calc(-100% - 10px));
-  }
 
   strong {
     color: var(--text-primary);

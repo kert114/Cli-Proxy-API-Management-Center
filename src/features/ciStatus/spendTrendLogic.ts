@@ -177,7 +177,7 @@ export function spendHeadline(
     delta,
     percent:
       delta !== null && before.total !== null && before.total > 0
-        ? Math.round((delta / before.total) * 100)
+        ? roundAway((delta / before.total) * 100)
         : null,
   };
   if (
@@ -202,28 +202,45 @@ export function spendHeadline(
   };
 }
 
+/** Rounds half away from zero, as `Intl.NumberFormat` does, so −$100.50 and +$100.50 match. */
+export const roundAway = (value: number) => Math.sign(value) * Math.round(Math.abs(value));
+
+/** Shared precision for a change and its split: whole dollars from $100, else cents. */
+export const spendDigits = (delta: number): 0 | 2 =>
+  Math.abs(roundAway(delta * 100)) >= 10_000 ? 0 : 2;
+
+/** Rounds a dollar amount to `digits` decimals, half away from zero. */
+export const roundDollars = (value: number, digits: 0 | 2) =>
+  roundAway(value * 10 ** digits) / 10 ** digits;
+
 export interface RoundedSplit extends SpendSplit {
   delta: number;
   digits: 0 | 2;
 }
 
 /**
- * Rounds the change and its split to one shared precision (whole dollars from $100, else cents)
- * so the shown terms add up exactly to the shown change; the rounding residual goes to overhead.
+ * Rounds the change and its split to one shared precision so the shown terms add up exactly to
+ * the shown change. The rounding residual goes to the largest term, where it matters least, so a
+ * tiny term never flips sign or grows to a whole unit.
  */
 export function roundSplit(delta: number, split: SpendSplit): RoundedSplit {
-  const digits = Math.abs(delta) >= 100 ? 0 : 2;
+  const digits = spendDigits(delta);
   const unit = 10 ** digits;
-  const units = (value: number) => Math.round(value * unit);
-  const prs = units(split.prs);
-  const perPr = units(split.perPr);
-  const overhead = units(delta) - prs - perPr;
+  const units = (value: number) => roundAway(value * unit);
+  const keys = ['prs', 'perPr', 'overhead'] as const;
+  const rounded = {
+    prs: units(split.prs),
+    perPr: units(split.perPr),
+    overhead: units(split.overhead),
+  };
+  const largest = keys.reduce((a, b) => (Math.abs(split[b]) > Math.abs(split[a]) ? b : a));
+  rounded[largest] += units(delta) - rounded.prs - rounded.perPr - rounded.overhead;
   return {
     digits,
     delta: units(delta) / unit,
-    prs: prs / unit,
-    perPr: perPr / unit,
-    overhead: overhead / unit,
+    prs: rounded.prs / unit,
+    perPr: rounded.perPr / unit,
+    overhead: rounded.overhead / unit,
   };
 }
 
@@ -234,4 +251,13 @@ export function spendAxisTop(peak: number, intervals: number) {
   const magnitude = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 2.5, 5, 10].find((factor) => factor * magnitude >= raw)! * magnitude;
   return step * intervals;
+}
+
+/**
+ * Left edge, in pixels, of a tooltip for a point at `pointX` in a plot `width` wide: right of the
+ * point when it fits, else left of it, clamped inside the plot.
+ */
+export function tooltipLeft(pointX: number, width: number, tooltipWidth: number, gap = 10) {
+  if (pointX + gap + tooltipWidth <= width) return pointX + gap;
+  return Math.max(0, Math.min(width - tooltipWidth, pointX - gap - tooltipWidth));
 }

@@ -9,6 +9,7 @@ import {
   spendHeadline,
   spendSeries,
   spendWindows,
+  tooltipLeft,
 } from '../src/features/ciStatus/spendTrendLogic';
 import { SpendTrendPanel } from '../src/features/ciStatus/SpendTrendPanel';
 import { spendTrendFixture } from './fixtures/spendTrend';
@@ -226,10 +227,23 @@ describe('spend trend headline', () => {
       perPr: -7.13,
       overhead: -15,
     });
-    // Rounding residual lands in overhead: 1234 = 400 + 600 + 234, not 400 + 600 + 235.
     const big = roundSplit(1234.4, { prs: 400.4, perPr: 600.4, overhead: 233.6 });
     expect(big).toMatchObject({ digits: 0, delta: 1234, prs: 400, perPr: 600, overhead: 234 });
     expect(big.prs + big.perPr + big.overhead).toBe(big.delta);
+  });
+
+  test('the rounding residual goes to the largest term, so a tiny term keeps its sign', () => {
+    // 199 = 100 + 100 − 1 if overhead took the residual; a real +$0.01 must not read "−$1".
+    const split = roundSplit(199.4, { prs: 99.6, perPr: 99.79, overhead: 0.01 });
+    expect(split).toEqual({ digits: 0, delta: 199, prs: 100, perPr: 99, overhead: 0 });
+  });
+
+  test('negative half-dollar ties round away from zero like the currency formatter', () => {
+    expect(roundSplit(-100.5, { prs: 0, perPr: 0, overhead: -100.5 })).toMatchObject({
+      delta: -101,
+      overhead: -101,
+    });
+    expect(roundSplit(-0.125, { prs: 0, perPr: 0, overhead: -0.125 }).delta).toBe(-0.13);
   });
 
   test('needs two complete periods', () => {
@@ -293,6 +307,57 @@ describe('spend trend panel', () => {
     const markup = renderToStaticMarkup(createElement(SpendTrendPanel, { trend }));
     expect(markup).toContain('Not enough history yet');
     expect(markup).not.toContain('<svg');
+  });
+
+  test('a negative half-dollar change and its terms show the same rounded amount', async () => {
+    await i18n.changeLanguage('en');
+    // Weekly totals $200.50 → $100 with direct cost and 21 product PRs unchanged.
+    const series = days(
+      '2026-12-07',
+      14,
+      { total: 28, productBranch: 4, productPrs: 3 },
+      {
+        '2026-12-13': { total: 32.5 },
+        ...Object.fromEntries(
+          Array.from({ length: 7 }, (_, i) => [addDays('2026-12-14', i), { total: i ? 14 : 16 }])
+        ),
+      }
+    );
+    const trend = {
+      start: '2026-12-07',
+      end: '2026-12-20',
+      repos: [{ name: 'ai-brain-platform', days: series }],
+    };
+    const markup = renderToStaticMarkup(createElement(SpendTrendPanel, { trend }));
+    expect(markup).toContain('<strong>−$101 (−50%)</strong>');
+    expect(markup).toContain('−$101 less overhead');
+  });
+
+  test('a series with no drawable values shows a note instead of an empty chart', async () => {
+    await i18n.changeLanguage('en');
+    // Two full weeks, but 7 product PRs a week is below the per-PR minimum, so every point is a gap.
+    const trend = {
+      start: '2026-12-07',
+      end: '2026-12-20',
+      repos: [
+        {
+          name: 'ai-brain-platform',
+          days: days('2026-12-07', 14, { total: 7, productBranch: 3, productPrs: 1 }),
+        },
+      ],
+    };
+    const markup = renderToStaticMarkup(createElement(SpendTrendPanel, { trend }));
+    expect(markup).toContain('Not enough history yet');
+    expect(markup).not.toContain('<svg');
+  });
+
+  test('the tooltip sits right of a point when it fits, else flips left inside the plot', () => {
+    // Two points across a 360px plot: the end point is at 360px.
+    expect(tooltipLeft(0, 360, 150)).toBe(10);
+    expect(tooltipLeft(360, 360, 150)).toBe(200);
+    expect(tooltipLeft(250, 360, 150)).toBe(90);
+    // A plot narrower than the tooltip pins it to the left edge.
+    expect(tooltipLeft(100, 120, 150)).toBe(0);
   });
 
   test('says quietly when the feed is not reported', async () => {

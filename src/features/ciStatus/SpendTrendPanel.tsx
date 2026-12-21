@@ -1,12 +1,15 @@
-import { useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import type { SpendTrend } from '@/services/api/ciStatus';
 import { Section } from './CiStatusParts';
 import {
+  roundDollars,
   roundSplit,
   spendAxisTop,
+  spendDigits,
   spendHeadline,
   spendSeries,
+  tooltipLeft,
   type SpendHeadline,
   type SpendMetric,
   type SpendPeriod,
@@ -65,10 +68,12 @@ function Headline({ headline, period }: { headline: SpendHeadline | null; period
   const rounded = delta !== null && split ? roundSplit(delta, split) : null;
   const percentText =
     percent !== null ? ` (${percent > 0 ? '+' : percent < 0 ? '−' : ''}${Math.abs(percent)}%)` : '';
+  // Format the already-rounded amount with fixed digits so the formatter never rounds again.
+  const digits = delta === null ? 0 : spendDigits(delta);
   const change =
     delta === null
       ? t('ci_status.not_reported')
-      : `${dollars(delta, true, Math.abs(delta) >= 100 ? 0 : 2)}${percentText}`;
+      : `${dollars(rounded?.delta ?? roundDollars(delta, digits), true, digits)}${percentText}`;
   // A term that rounds to $0 is left out; the remaining terms still sum to the shown change.
   const terms = rounded
     ? (['prs', 'per_pr', 'overhead'] as const)
@@ -137,6 +142,8 @@ function SpendChart({
 }) {
   const { t, dollars, tick, label } = useSpendFormatters();
   const [active, setActive] = useState<number | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
   const [upperKey, lowerKey] = LINES[metric];
   const peak = Math.max(0, ...points.map((point) => point.upper ?? 0));
   const top = spendAxisTop(peak, INTERVALS);
@@ -176,6 +183,14 @@ function SpendChart({
     if (box.width > 0)
       move(Math.round(((event.clientX - box.left) / box.width) * (points.length - 1)));
   };
+  // Place the tooltip by measured space so it never leaves the plot, whatever the point count.
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    const tooltip = tooltipRef.current;
+    if (active === null || !canvas || !tooltip) return;
+    const width = canvas.clientWidth;
+    tooltip.style.left = `${tooltipLeft((x(active) / 100) * width, width, tooltip.offsetWidth)}px`;
+  });
   const value = (amount: number | null) =>
     amount === null ? t('ci_status.not_reported') : dollars(amount);
 
@@ -192,6 +207,7 @@ function SpendChart({
           )}
         </div>
         <div
+          ref={canvasRef}
           className={styles.spendCanvas}
           tabIndex={0}
           role="group"
@@ -227,6 +243,19 @@ function SpendChart({
               );
             })}
           </svg>
+          {lines.map(({ key, pick }) =>
+            points.map((partial, index) =>
+              partial.partial && pick(partial) !== null ? (
+                <span
+                  key={`${key}-${index}`}
+                  className={styles.spendPartial}
+                  data-line={key}
+                  style={{ left: `${x(index)}%`, top: `${y(pick(partial)!)}%` }}
+                  aria-hidden="true"
+                />
+              ) : null
+            )
+          )}
           {point && (
             <>
               <span
@@ -245,12 +274,7 @@ function SpendChart({
                   />
                 )
               )}
-              <div
-                className={styles.spendTooltip}
-                data-side={active! > points.length / 2 ? 'left' : 'right'}
-                style={{ left: `${x(active!)}%` }}
-                role="status"
-              >
+              <div ref={tooltipRef} className={styles.spendTooltip} role="status">
                 <strong>
                   {metric === 'per_pr' && period === 'day'
                     ? t('ci_status.spend.trailing', { range: label(point, period) })
@@ -335,13 +359,14 @@ export function SpendTrendPanel({ trend }: { trend?: SpendTrend }) {
           <div className={styles.spendRepos}>
             {trend.repos.map((repo) => {
               const points = spendSeries(trend, repo.days, metric, period);
+              const drawable = points.some((p) => p.upper !== null || p.lower !== null);
               return (
                 <div key={repo.name} className={styles.spendRepo}>
                   <p className={styles.spendHeadline}>
                     <span className={styles.spendRepoName}>{repoLabel(repo.name)}</span>{' '}
                     <Headline headline={spendHeadline(trend, repo.days, period)} period={period} />
                   </p>
-                  {points.length ? (
+                  {drawable ? (
                     <SpendChart name={repo.name} points={points} metric={metric} period={period} />
                   ) : (
                     <p className={`${styles.spendHeadline} ${styles.muted}`}>
