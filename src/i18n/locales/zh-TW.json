@@ -359,7 +359,44 @@
       "local": "本機執行僅涵蓋最近 24 小時，不含轉送的工作。",
       "cadence": "資料每 10 分鐘收集一次，超過 30 分鐘標示為過期。"
     },
-    "not_reported": "未回報"
+    "not_reported": "未回報",
+    "spend": {
+      "title": "CI 支出趨勢",
+      "hint": "CI 每個產品 PR 的成本是在下降，還是只是我們交付得更少？",
+      "metric": "指標",
+      "metric_per_pr": "每個產品 PR",
+      "metric_total": "總支出",
+      "period": "週期",
+      "period_day": "日",
+      "period_week": "週",
+      "period_month": "月",
+      "axis_per_pr": "每個產品 PR 的美元（牌價）",
+      "axis_total": "美元（牌價）",
+      "line": {
+        "burden": "總負擔",
+        "direct": "直接",
+        "total": "總計",
+        "overhead": "開銷"
+      },
+      "split": {
+        "prs_down": "產品 PR 減少 {{value}}",
+        "prs_up": "產品 PR 增加 {{value}}",
+        "per_pr_down": "每個 PR 更便宜 {{value}}",
+        "per_pr_up": "每個 PR 更貴 {{value}}",
+        "overhead": "開銷 {{value}}"
+      },
+      "no_split": "產品 PR 不足，無法拆分",
+      "no_history": "完整週期不足，暫無法比較",
+      "compared": "（{{current}} 對比 {{previous}}）",
+      "trailing": "7 天：{{range}}",
+      "product_prs": "產品 PR",
+      "gap_missing": "無資料點：此區間內有一天未回報",
+      "gap_few_prs": "無資料點：此區間內產品 PR 少於 20 個",
+      "partial": "進行中：不計入標題比較",
+      "chart_label": "{{repo}} CI 支出，{{metric}}，按{{period}}。使用方向鍵逐點查看。",
+      "footnote": "產品 = 合併到 development 的 PR，不含 test/ci/perf/docs/chore 標題與自動化。開銷 = development 推送、維護與未合併分支、GitHub 託管執行器。",
+      "not_reported": "尚未回報支出趨勢。"
+    }
   },
   "dashboard": {
     "hero_verdict_good": "運行平穩",

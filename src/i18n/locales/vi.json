@@ -360,7 +360,44 @@
       "local": "Lượt chạy cục bộ chỉ gồm 24 giờ qua và không tính việc được chuyển tiếp.",
       "cadence": "Dữ liệu được thu thập mỗi 10 phút và bị coi là cũ sau 30 phút."
     },
-    "not_reported": "Chưa báo cáo"
+    "not_reported": "Chưa báo cáo",
+    "spend": {
+      "title": "Xu hướng chi phí CI",
+      "hint": "CI có rẻ hơn trên mỗi PR sản phẩm, hay chỉ là chúng ta phát hành ít hơn?",
+      "metric": "Chỉ số",
+      "metric_per_pr": "Mỗi PR sản phẩm",
+      "metric_total": "Tổng chi phí",
+      "period": "Chu kỳ",
+      "period_day": "Ngày",
+      "period_week": "Tuần",
+      "period_month": "Tháng",
+      "axis_per_pr": "$ mỗi PR sản phẩm (giá niêm yết)",
+      "axis_total": "$ (giá niêm yết)",
+      "line": {
+        "burden": "Tổng gánh",
+        "direct": "Trực tiếp",
+        "total": "Tổng",
+        "overhead": "Chi phí phụ"
+      },
+      "split": {
+        "prs_down": "{{value}} ít PR sản phẩm hơn",
+        "prs_up": "{{value}} nhiều PR sản phẩm hơn",
+        "per_pr_down": "{{value}} rẻ hơn mỗi PR",
+        "per_pr_up": "{{value}} đắt hơn mỗi PR",
+        "overhead": "{{value}} chi phí phụ"
+      },
+      "no_split": "Không đủ PR sản phẩm để tách",
+      "no_history": "Chưa đủ chu kỳ hoàn chỉnh để so sánh",
+      "compared": "({{current}} so với {{previous}})",
+      "trailing": "7 ngày: {{range}}",
+      "product_prs": "PR sản phẩm",
+      "gap_missing": "Không có điểm: một ngày trong cửa sổ này chưa được báo cáo",
+      "gap_few_prs": "Không có điểm: dưới 20 PR sản phẩm trong cửa sổ này",
+      "partial": "Đang diễn ra: không tính vào tiêu đề",
+      "chart_label": "Chi phí CI {{repo}}, {{metric}} theo {{period}}. Dùng phím mũi tên để xem từng điểm.",
+      "footnote": "Sản phẩm = PR được merge vào development, trừ tiêu đề test/ci/perf/docs/chore và tự động hóa. Chi phí phụ = push lên development, bảo trì và nhánh chưa merge, runner do GitHub lưu trữ.",
+      "not_reported": "Chưa có báo cáo xu hướng chi phí."
+    }
   },
   "dashboard": {
     "hero_verdict_good": "Mọi hệ thống ổn định",

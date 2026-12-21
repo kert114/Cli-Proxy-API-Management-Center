@@ -1,0 +1,353 @@
+import { useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { Button } from '@/components/ui/Button';
+import type { SpendTrend } from '@/services/api/ciStatus';
+import { Section } from './CiStatusParts';
+import {
+  spendAxisTop,
+  spendHeadline,
+  spendSeries,
+  type SpendHeadline,
+  type SpendMetric,
+  type SpendPeriod,
+  type SpendPoint,
+  type SpendWindow,
+} from './spendTrendLogic';
+import { useFormatters } from './useCiFormatters';
+import styles from './CiStatusPage.module.scss';
+
+const METRICS: SpendMetric[] = ['per_pr', 'total'];
+const PERIODS: SpendPeriod[] = ['day', 'week', 'month'];
+const LINES = { per_pr: ['burden', 'direct'], total: ['total', 'overhead'] } as const;
+const INTERVALS = 3;
+/** Minimum vertical distance, in percent of the plot, between the two end labels. */
+const LABEL_GAP = 14;
+
+const repoLabel = (name: string) => {
+  const short = name.replace(/^ai-brain-/, '');
+  return short.charAt(0).toUpperCase() + short.slice(1);
+};
+
+function useSpendFormatters() {
+  const { t, locale } = useFormatters();
+  const utc = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' });
+  const day = utc({ day: 'numeric', month: 'short' });
+  const month = utc({ month: 'short', year: 'numeric' });
+  const at = (date: string) => Date.parse(`${date}T00:00:00Z`);
+  const dollars = (value: number, signed = false) => {
+    const digits = Math.abs(value) >= 10 || Number.isInteger(value) ? 0 : 2;
+    const text = new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(Math.abs(value));
+    return `${value < 0 ? '−' : signed && value > 0 ? '+' : ''}${text}`;
+  };
+  const range = (window: SpendWindow) =>
+    window.start === window.end
+      ? day.format(at(window.start))
+      : `${day.format(at(window.start))} – ${day.format(at(window.end))}`;
+  const tick = (window: SpendWindow, period: SpendPeriod) =>
+    period === 'month'
+      ? month.format(at(window.start))
+      : day.format(at(period === 'week' ? window.start : window.end));
+  const label = (window: SpendWindow, period: SpendPeriod) =>
+    period === 'month' ? month.format(at(window.start)) : range(window);
+  return { t, dollars, range, tick, label };
+}
+
+function Headline({ headline, period }: { headline: SpendHeadline | null; period: SpendPeriod }) {
+  const { t, dollars, label } = useSpendFormatters();
+  if (!headline) return <span className={styles.muted}>{t('ci_status.spend.no_history')}</span>;
+  const { delta, percent, split } = headline;
+  const change =
+    delta === null
+      ? t('ci_status.not_reported')
+      : `${dollars(delta, true)}${percent !== null ? ` (${percent > 0 ? '+' : percent < 0 ? '−' : ''}${Math.abs(percent)}%)` : ''}`;
+  const part = (key: string, value: number) =>
+    t(`ci_status.spend.split.${key}_${value > 0 ? 'up' : 'down'}`, {
+      value: dollars(value, true),
+    });
+  return (
+    <>
+      <strong>{change}</strong>
+      {': '}
+      {split
+        ? [
+            part('prs', split.prs),
+            part('per_pr', split.perPr),
+            t('ci_status.spend.split.overhead', { value: dollars(split.overhead, true) }),
+          ].map((term, index) => (
+            <span key={term}>
+              {index > 0 && ' · '}
+              <span className={styles.spendTerm}>{term}</span>
+            </span>
+          ))
+        : t('ci_status.spend.no_split')}{' '}
+      <span className={styles.muted}>
+        {t('ci_status.spend.compared', {
+          current: label(headline.current, period),
+          previous: label(headline.previous, period),
+        })}
+      </span>
+    </>
+  );
+}
+
+function linePaths(points: SpendPoint[], pick: (point: SpendPoint) => number | null, top: number) {
+  const x = (index: number) => (points.length > 1 ? (index / (points.length - 1)) * 100 : 50);
+  const y = (value: number) => 100 - (value / top) * 100;
+  let solid = '';
+  let dashed = '';
+  points.forEach((point, index) => {
+    const value = pick(point);
+    if (value === null) return;
+    const previous = index > 0 ? pick(points[index - 1]) : null;
+    const next = index < points.length - 1 ? pick(points[index + 1]) : null;
+    if (previous !== null) {
+      const segment = `M${x(index - 1)} ${y(previous)}L${x(index)} ${y(value)}`;
+      if (point.partial || points[index - 1].partial) dashed += segment;
+      else solid += segment;
+    } else if (next === null) {
+      // An isolated point has no neighbour to join; a zero-length round-capped line marks it.
+      const dot = `M${x(index)} ${y(value)}l0 0`;
+      if (point.partial) dashed += dot;
+      else solid += dot;
+    }
+  });
+  return { solid, dashed };
+}
+
+function SpendChart({
+  name,
+  points,
+  metric,
+  period,
+}: {
+  name: string;
+  points: SpendPoint[];
+  metric: SpendMetric;
+  period: SpendPeriod;
+}) {
+  const { t, dollars, tick, label } = useSpendFormatters();
+  const [active, setActive] = useState<number | null>(null);
+  const [upperKey, lowerKey] = LINES[metric];
+  const peak = Math.max(0, ...points.map((point) => point.upper ?? 0));
+  const top = spendAxisTop(peak, INTERVALS);
+  const x = (index: number) => (points.length > 1 ? (index / (points.length - 1)) * 100 : 50);
+  const y = (value: number) => 100 - (value / top) * 100;
+  const lines = [
+    { key: upperKey, pick: (point: SpendPoint) => point.upper },
+    { key: lowerKey, pick: (point: SpendPoint) => point.lower },
+  ];
+  const ends = lines.map(({ pick }) => {
+    const last = [...points].reverse().find((point) => pick(point) !== null);
+    return last ? y(pick(last)!) : null;
+  });
+  if (ends[0] !== null && ends[1] !== null && ends[1] - ends[0] < LABEL_GAP) {
+    const middle = (ends[0] + ends[1]) / 2;
+    ends[0] = middle - LABEL_GAP / 2;
+    ends[1] = middle + LABEL_GAP / 2;
+  }
+  const xTicks = [...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])].filter(
+    (index) => index >= 0
+  );
+  const point = active === null ? undefined : points[active];
+  const move = (next: number) => setActive(Math.max(0, Math.min(points.length - 1, next)));
+  const onKeyDown = (event: KeyboardEvent) => {
+    const keys: Record<string, number> = {
+      ArrowLeft: (active ?? points.length) - 1,
+      ArrowRight: (active ?? -1) + 1,
+      Home: 0,
+      End: points.length - 1,
+    };
+    if (!(event.key in keys)) return;
+    event.preventDefault();
+    move(keys[event.key]);
+  };
+  const onPointer = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    if (box.width > 0)
+      move(Math.round(((event.clientX - box.left) / box.width) * (points.length - 1)));
+  };
+  const value = (amount: number | null) =>
+    amount === null ? t('ci_status.not_reported') : dollars(amount);
+
+  return (
+    <figure className={styles.spendChart}>
+      <div className={styles.spendPlot}>
+        <div className={styles.spendYAxis} aria-hidden="true">
+          {Array.from({ length: INTERVALS + 1 }, (_, index) => (top / INTERVALS) * index).map(
+            (amount) => (
+              <span key={amount} style={{ top: `${y(amount)}%` }}>
+                {dollars(amount)}
+              </span>
+            )
+          )}
+        </div>
+        <div
+          className={styles.spendCanvas}
+          tabIndex={0}
+          role="group"
+          aria-label={t('ci_status.spend.chart_label', {
+            repo: repoLabel(name),
+            metric: t(`ci_status.spend.metric_${metric}`),
+            period: t(`ci_status.spend.period_${period}`),
+          })}
+          onKeyDown={onKeyDown}
+          onFocus={() => setActive((current) => current ?? points.length - 1)}
+          onBlur={() => setActive(null)}
+          onPointerMove={onPointer}
+          onPointerDown={onPointer}
+          onPointerLeave={() => setActive(null)}
+        >
+          {Array.from({ length: INTERVALS + 1 }, (_, index) => (
+            <span
+              key={index}
+              className={styles.spendGridline}
+              data-base={index === INTERVALS || undefined}
+              style={{ top: `${(index / INTERVALS) * 100}%` }}
+              aria-hidden="true"
+            />
+          ))}
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            {lines.map(({ key, pick }) => {
+              const paths = linePaths(points, pick, top);
+              return (
+                <g key={key} data-line={key}>
+                  <path d={paths.solid} />
+                  <path d={paths.dashed} strokeDasharray="4 4" />
+                </g>
+              );
+            })}
+          </svg>
+          {point && (
+            <>
+              <span
+                className={styles.spendGuide}
+                style={{ left: `${x(active!)}%` }}
+                aria-hidden="true"
+              />
+              {lines.map(({ key, pick }) =>
+                pick(point) === null ? null : (
+                  <span
+                    key={key}
+                    className={styles.spendDot}
+                    data-line={key}
+                    style={{ left: `${x(active!)}%`, top: `${y(pick(point)!)}%` }}
+                    aria-hidden="true"
+                  />
+                )
+              )}
+              <div
+                className={styles.spendTooltip}
+                data-side={active! > points.length / 2 ? 'left' : 'right'}
+                style={{ left: `${x(active!)}%` }}
+                role="status"
+              >
+                <strong>
+                  {metric === 'per_pr' && period === 'day'
+                    ? t('ci_status.spend.trailing', { range: label(point, period) })
+                    : label(point, period)}
+                </strong>
+                {lines.map(({ key, pick }) => (
+                  <span key={key} className={styles.spendTooltipRow}>
+                    <span className={styles.spendSwatch} data-line={key} aria-hidden="true" />
+                    {t(`ci_status.spend.line.${key}`)}
+                    <b>{value(pick(point))}</b>
+                  </span>
+                ))}
+                <span className={styles.spendTooltipRow}>
+                  {t('ci_status.spend.product_prs')}
+                  <b>{point.prs ?? t('ci_status.not_reported')}</b>
+                </span>
+                {point.gap && <em>{t(`ci_status.spend.gap_${point.gap}`)}</em>}
+                {point.partial && <em>{t('ci_status.spend.partial')}</em>}
+              </div>
+            </>
+          )}
+        </div>
+        <div className={styles.spendLabels} aria-hidden="true">
+          {lines.map(({ key }, index) =>
+            ends[index] === null ? null : (
+              <span key={key} data-line={key} style={{ top: `${ends[index]}%` }}>
+                {t(`ci_status.spend.line.${key}`)}
+              </span>
+            )
+          )}
+        </div>
+      </div>
+      <div className={styles.spendXAxis} aria-hidden="true">
+        {xTicks.map((index) => (
+          <span
+            key={index}
+            style={{ left: `${x(index)}%` }}
+            data-edge={index === 0 ? 'start' : index === points.length - 1 ? 'end' : undefined}
+          >
+            {tick(points[index], period)}
+          </span>
+        ))}
+      </div>
+    </figure>
+  );
+}
+
+export function SpendTrendPanel({ trend }: { trend?: SpendTrend }) {
+  const { t } = useFormatters();
+  const [metric, setMetric] = useState<SpendMetric>('per_pr');
+  const [period, setPeriod] = useState<SpendPeriod>('week');
+  const toggle = <T extends string>(
+    name: 'metric' | 'period',
+    values: T[],
+    current: T,
+    set: (value: T) => void
+  ) => (
+    <div className={styles.toggle} role="group" aria-label={t(`ci_status.spend.${name}`)}>
+      {values.map((value) => (
+        <Button
+          key={value}
+          size="sm"
+          variant={current === value ? 'secondary' : 'ghost'}
+          aria-pressed={current === value}
+          onClick={() => set(value)}
+        >
+          {t(`ci_status.spend.${name}_${value}`)}
+        </Button>
+      ))}
+    </div>
+  );
+
+  return (
+    <Section title={t('ci_status.spend.title')} hint={t('ci_status.spend.hint')}>
+      {trend ? (
+        <>
+          <div className={`${styles.controls} ${styles.spendControls}`}>
+            {toggle('metric', METRICS, metric, setMetric)}
+            {toggle('period', PERIODS, period, setPeriod)}
+            <span className={styles.spendAxisTitle}>{t(`ci_status.spend.axis_${metric}`)}</span>
+          </div>
+          <div className={styles.spendRepos}>
+            {trend.repos.map((repo) => (
+              <div key={repo.name} className={styles.spendRepo}>
+                <p className={styles.spendHeadline}>
+                  <span className={styles.spendRepoName}>{repoLabel(repo.name)}</span>{' '}
+                  <Headline headline={spendHeadline(trend, repo.days, period)} period={period} />
+                </p>
+                <SpendChart
+                  name={repo.name}
+                  points={spendSeries(trend, repo.days, metric, period)}
+                  metric={metric}
+                  period={period}
+                />
+              </div>
+            ))}
+          </div>
+          <p className={styles.spendFootnote}>{t('ci_status.spend.footnote')}</p>
+        </>
+      ) : (
+        <p className={styles.muted}>{t('ci_status.spend.not_reported')}</p>
+      )}
+    </Section>
+  );
+}

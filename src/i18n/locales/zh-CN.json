@@ -359,7 +359,44 @@
       "local": "本地执行仅覆盖最近 24 小时，不含转发的任务。",
       "cadence": "数据每 10 分钟采集一次，超过 30 分钟标记为过期。"
     },
-    "not_reported": "未报告"
+    "not_reported": "未报告",
+    "spend": {
+      "title": "CI 支出趋势",
+      "hint": "CI 每个产品 PR 的成本是在下降，还是只是我们交付得更少？",
+      "metric": "指标",
+      "metric_per_pr": "每个产品 PR",
+      "metric_total": "总支出",
+      "period": "周期",
+      "period_day": "日",
+      "period_week": "周",
+      "period_month": "月",
+      "axis_per_pr": "每个产品 PR 的美元（标价）",
+      "axis_total": "美元（标价）",
+      "line": {
+        "burden": "总负担",
+        "direct": "直接",
+        "total": "总计",
+        "overhead": "开销"
+      },
+      "split": {
+        "prs_down": "产品 PR 减少 {{value}}",
+        "prs_up": "产品 PR 增加 {{value}}",
+        "per_pr_down": "每个 PR 更便宜 {{value}}",
+        "per_pr_up": "每个 PR 更贵 {{value}}",
+        "overhead": "开销 {{value}}"
+      },
+      "no_split": "产品 PR 不足，无法拆分",
+      "no_history": "完整周期不足，暂无法比较",
+      "compared": "（{{current}} 对比 {{previous}}）",
+      "trailing": "7 天：{{range}}",
+      "product_prs": "产品 PR",
+      "gap_missing": "无数据点：此窗口内有一天未上报",
+      "gap_few_prs": "无数据点：此窗口内产品 PR 少于 20 个",
+      "partial": "进行中：不计入标题对比",
+      "chart_label": "{{repo}} CI 支出，{{metric}}，按{{period}}。使用方向键逐点查看。",
+      "footnote": "产品 = 合并到 development 的 PR，不含 test/ci/perf/docs/chore 标题和自动化。开销 = development 推送、维护和未合并分支、GitHub 托管运行器。",
+      "not_reported": "尚未上报支出趋势。"
+    }
   },
   "dashboard": {
     "hero_verdict_good": "运行平稳",

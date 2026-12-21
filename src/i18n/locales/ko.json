@@ -360,7 +360,44 @@
       "local": "로컬 실행은 최근 24시간만 포함하며 전달된 작업은 제외합니다.",
       "cadence": "데이터는 10분마다 수집되며 30분이 지나면 오래된 것으로 표시됩니다."
     },
-    "not_reported": "보고되지 않음"
+    "not_reported": "보고되지 않음",
+    "spend": {
+      "title": "CI 비용 추세",
+      "hint": "제품 PR당 CI 비용이 줄고 있나요, 아니면 출시량이 줄었을 뿐인가요?",
+      "metric": "지표",
+      "metric_per_pr": "제품 PR당",
+      "metric_total": "총 비용",
+      "period": "기간",
+      "period_day": "일",
+      "period_week": "주",
+      "period_month": "월",
+      "axis_per_pr": "제품 PR당 $ (정가)",
+      "axis_total": "$ (정가)",
+      "line": {
+        "burden": "총부담",
+        "direct": "직접",
+        "total": "합계",
+        "overhead": "오버헤드"
+      },
+      "split": {
+        "prs_down": "{{value}} 제품 PR 감소",
+        "prs_up": "{{value}} 제품 PR 증가",
+        "per_pr_down": "{{value}} PR당 절감",
+        "per_pr_up": "{{value}} PR당 증가",
+        "overhead": "{{value}} 오버헤드"
+      },
+      "no_split": "분해할 만큼 제품 PR이 충분하지 않음",
+      "no_history": "비교할 완료 기간이 아직 부족함",
+      "compared": "({{current}} 대 {{previous}})",
+      "trailing": "7일: {{range}}",
+      "product_prs": "제품 PR",
+      "gap_missing": "점 없음: 이 구간에 보고되지 않은 날이 있음",
+      "gap_few_prs": "점 없음: 이 구간의 제품 PR이 20개 미만",
+      "partial": "진행 중: 헤드라인에서 제외",
+      "chart_label": "{{repo}} CI 비용, {{metric}}, {{period}} 단위. 화살표 키로 각 점을 확인하세요.",
+      "footnote": "제품 = development에 병합된 PR(test/ci/perf/docs/chore 제목과 자동화 제외). 오버헤드 = development 푸시, 유지보수 및 미병합 브랜치, GitHub 호스팅 러너.",
+      "not_reported": "비용 추세가 아직 보고되지 않았습니다."
+    }
   },
   "dashboard": {
     "hero_verdict_good": "모든 시스템 정상",

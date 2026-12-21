@@ -360,7 +360,44 @@
       "local": "Local executions cover the last 24 hours and exclude forwarded jobs.",
       "cadence": "Data is collected every 10 minutes and marked stale after 30 minutes."
     },
-    "not_reported": "Not reported"
+    "not_reported": "Not reported",
+    "spend": {
+      "title": "CI spend trend",
+      "hint": "Is CI getting cheaper per product PR, or are we shipping less?",
+      "metric": "Metric",
+      "metric_per_pr": "Per product PR",
+      "metric_total": "Total spend",
+      "period": "Period",
+      "period_day": "Day",
+      "period_week": "Week",
+      "period_month": "Month",
+      "axis_per_pr": "$ per product PR (list price)",
+      "axis_total": "$ (list price)",
+      "line": {
+        "burden": "Burden",
+        "direct": "Direct",
+        "total": "Total",
+        "overhead": "Overhead"
+      },
+      "split": {
+        "prs_down": "{{value}} fewer product PRs",
+        "prs_up": "{{value}} more product PRs",
+        "per_pr_down": "{{value}} cheaper per PR",
+        "per_pr_up": "{{value}} costlier per PR",
+        "overhead": "{{value}} overhead"
+      },
+      "no_split": "Not enough product PRs to split",
+      "no_history": "Not enough complete periods to compare yet",
+      "compared": "({{current}} vs {{previous}})",
+      "trailing": "7 days: {{range}}",
+      "product_prs": "Product PRs",
+      "gap_missing": "No point: a day in this window is not reported",
+      "gap_few_prs": "No point: fewer than 20 product PRs in this window",
+      "partial": "In progress: excluded from the headline",
+      "chart_label": "{{repo}} CI spend, {{metric}} by {{period}}. Use arrow keys to read each point.",
+      "footnote": "Product = PRs merged to development, excluding test/ci/perf/docs/chore titles and automation. Overhead = development pushes, maintenance and unmerged branches, GitHub-hosted runners.",
+      "not_reported": "Spend trend is not reported yet."
+    }
   },
   "dashboard": {
     "hero_verdict_good": "All systems steady",
