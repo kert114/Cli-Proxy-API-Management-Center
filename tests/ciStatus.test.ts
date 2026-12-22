@@ -861,7 +861,7 @@ describe('CI code flow view', () => {
 
   test('never claims a pass from stale, failed or incomplete data', async () => {
     await i18n.changeLanguage('en');
-    const pass = 'Latest sampled checks on development pushes passed';
+    const pass = 'Latest completed checks on sampled development pushes passed';
     const passed = { ...fixture, runs: [fixture.runs[0]] };
     const view = (extra: Record<string, unknown>, props = {}) =>
       renderToStaticMarkup(
@@ -878,8 +878,16 @@ describe('CI code flow view', () => {
     expect(view({}, { now: NOW + CI_STALE_MS })).not.toContain(pass);
     expect(view({}, { error: 'offline' })).not.toContain(pass);
     expect(view({ errors: ['GitHub rate limited'] })).not.toContain(pass);
+    // Runs on other branches are complete readings.
+    expect(view({ runs: [fixture.runs[0], { ...fixture.runs[0], branch: null }] })).toContain(pass);
     // A run that cannot be read may be the failure.
-    for (const unreadable of [{ ...fixture.runs[0], status: null }, 'x']) {
+    const failure = { ...fixture.runs[0], conclusion: 'failure' };
+    for (const unreadable of [
+      { ...failure, status: null },
+      { ...failure, event: null },
+      { ...failure, branch: undefined },
+      'x',
+    ]) {
       const markup = view({ runs: [fixture.runs[0], unreadable] });
       expect(markup).not.toContain(pass);
       expect(markup).toContain('Some runs may be missing.');

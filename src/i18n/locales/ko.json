@@ -227,7 +227,7 @@
       "tests_off": "추적 중인 저장소 {{value}}개 모두에서 development PR의 기본 테스트가 꺼져 있습니다",
       "tests_off_some": "development PR의 기본 테스트가 꺼진 저장소: {{repos}}",
       "failing": "표본의 최근 development 검사가 실패한 저장소: {{repos}}",
-      "passing": "표본에서 development 푸시의 최근 검사가 통과했습니다",
+      "passing": "표본에 포함된 development 푸시에서 최근 완료된 검사가 통과했습니다",
       "unknown": "development 상태가 확인되지 않았습니다",
       "no_runs": "표본에 GitHub 실행이 없습니다"
     },

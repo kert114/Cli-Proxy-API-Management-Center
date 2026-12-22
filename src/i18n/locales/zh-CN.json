@@ -226,7 +226,7 @@
       "tests_off": "全部 {{value}} 个跟踪仓库中 development PR 的主测试套件均已关闭",
       "tests_off_some": "以下仓库中 development PR 的主测试套件已关闭：{{repos}}",
       "failing": "以下仓库抽样中最近的 development 检查失败：{{repos}}",
-      "passing": "抽样中 development 推送的最新检查已通过",
+      "passing": "抽样的 development 推送中，最近完成的检查已通过",
       "unknown": "development 状态未确认",
       "no_runs": "未抽样到 GitHub 运行"
     },

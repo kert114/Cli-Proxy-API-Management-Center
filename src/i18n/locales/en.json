@@ -227,7 +227,7 @@
       "tests_off": "Main test suites are off for development PRs in all {{value}} tracked repos",
       "tests_off_some": "Main test suites are off for development PRs in {{repos}}",
       "failing": "Latest sampled development check failed in {{repos}}",
-      "passing": "Latest sampled checks on development pushes passed",
+      "passing": "Latest completed checks on sampled development pushes passed",
       "unknown": "Development status not confirmed",
       "no_runs": "No GitHub runs sampled"
     },

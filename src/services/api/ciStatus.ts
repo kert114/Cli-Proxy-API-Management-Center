@@ -146,7 +146,7 @@ export interface SpendTrend {
 export interface CiSnapshot {
   generatedAt: number;
   errors: string[];
-  /** The collector reported errors, or some of its runs could not be read. */
+  /** The collector reported errors, or some of its runs are missing or lack key fields. */
   incomplete: boolean;
   notes: string[];
   windows: Partial<Record<CiWindowLabel, CiWindow>>;
@@ -387,11 +387,16 @@ export function parseCiSnapshot(payload: unknown): CiSnapshot {
     if (parsed && !windows[parsed.label]) windows[parsed.label] = parsed;
   }
   const errors = texts(payload.errors);
-  const runs = records(payload.runs).flatMap((item) => parseRun(item) ?? []);
+  const rows = records(payload.runs);
+  const runs = rows.flatMap((item) => parseRun(item) ?? []);
+  // The collector sends `branch: null` for other branches. A push without either is unreadable.
+  const unclear = rows.some(
+    ({ event, branch }) => !text(event) || (event === 'push' && branch !== null && !text(branch))
+  );
   return {
     generatedAt,
     errors,
-    incomplete: errors.length > 0 || runs.length < payload.runs.length,
+    incomplete: errors.length > 0 || unclear || runs.length < payload.runs.length,
     notes: texts(payload.notes),
     windows,
     runs,

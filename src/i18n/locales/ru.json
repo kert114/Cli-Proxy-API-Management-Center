@@ -234,7 +234,7 @@
       "tests_off": "Основные наборы тестов для PR в development отключены во всех отслеживаемых репозиториях ({{value}})",
       "tests_off_some": "Основные наборы тестов для PR в development отключены: {{repos}}",
       "failing": "Последняя проверка development в выборке не пройдена: {{repos}}",
-      "passing": "Последние проверки push в development из выборки пройдены",
+      "passing": "Последние завершённые проверки push в development из выборки пройдены",
       "unknown": "Состояние development не подтверждено",
       "no_runs": "В выборке нет запусков GitHub"
     },

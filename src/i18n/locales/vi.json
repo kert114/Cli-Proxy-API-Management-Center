@@ -227,7 +227,7 @@
       "tests_off": "Bộ kiểm thử chính cho PR vào development đang tắt ở cả {{value}} kho mã được theo dõi",
       "tests_off_some": "Bộ kiểm thử chính cho PR vào development đang tắt ở {{repos}}",
       "failing": "Lượt kiểm tra development gần nhất trong mẫu bị lỗi ở {{repos}}",
-      "passing": "Các lượt kiểm tra gần nhất trong mẫu cho push lên development đã đạt",
+      "passing": "Các lượt kiểm tra hoàn tất gần nhất trong mẫu cho push lên development đã đạt",
       "unknown": "Chưa xác nhận được trạng thái development",
       "no_runs": "Không có lượt chạy GitHub nào trong mẫu"
     },
