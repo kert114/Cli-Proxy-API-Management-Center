@@ -146,6 +146,8 @@ export interface SpendTrend {
 export interface CiSnapshot {
   generatedAt: number;
   errors: string[];
+  /** The collector reported errors, or some of its runs could not be read. */
+  incomplete: boolean;
   notes: string[];
   windows: Partial<Record<CiWindowLabel, CiWindow>>;
   runs: CiRun[];
@@ -384,12 +386,15 @@ export function parseCiSnapshot(payload: unknown): CiSnapshot {
     const parsed = parseWindow(item);
     if (parsed && !windows[parsed.label]) windows[parsed.label] = parsed;
   }
+  const errors = texts(payload.errors);
+  const runs = records(payload.runs).flatMap((item) => parseRun(item) ?? []);
   return {
     generatedAt,
-    errors: texts(payload.errors),
+    errors,
+    incomplete: errors.length > 0 || runs.length < payload.runs.length,
     notes: texts(payload.notes),
     windows,
-    runs: records(payload.runs).flatMap((item) => parseRun(item) ?? []),
+    runs,
     local: records(payload.local).flatMap((item) => {
       const host = text(item.host);
       return host

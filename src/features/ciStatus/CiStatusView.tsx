@@ -160,9 +160,9 @@ function StatusCard({
   error?: string;
 }) {
   const { t, count, relative } = useFormatters();
-  const attention = ciAttention(snapshot.runs, snapshot.errors);
+  const attention = ciAttention(snapshot.runs, snapshot.incomplete);
   const stale = isCiStale(snapshot.generatedAt, now);
-  const reliable = !stale && error === undefined && !snapshot.errors.length;
+  const reliable = !stale && error === undefined && !snapshot.incomplete;
   // Switches can be older than the snapshot when only their own refresh failed.
   const { flow } = snapshot;
   const current = flow?.readAt !== undefined && !isCiStale(flow.readAt, now);
@@ -208,7 +208,7 @@ function StatusCard({
           </p>
         </div>
       </div>
-      {(stale || error !== undefined || snapshot.errors.length > 0) && (
+      {(stale || error !== undefined || attention.partial || snapshot.errors.length > 0) && (
         <ul className={styles.alerts}>
           {stale && (
             <li data-tone="warn">

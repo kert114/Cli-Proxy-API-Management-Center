@@ -578,19 +578,19 @@ test('routes /ci under Observe directly after Agent Activity', () => {
 
 describe('CI review fixes', () => {
   test('never reports a clear feed when the GitHub feed failed with no runs', () => {
-    expect(ciAttention([], ['GitHub API rate limited'])).toMatchObject({
+    expect(ciAttention([], true)).toMatchObject({
       tone: 'unavailable',
       partial: false,
     });
-    expect(ciAttention([], [])).toMatchObject({ tone: 'clear', partial: false });
+    expect(ciAttention([], false)).toMatchObject({ tone: 'clear', partial: false });
     const runs = snapshot().runs;
-    expect(ciAttention(runs, ['GitHub API rate limited'])).toMatchObject({
+    expect(ciAttention(runs, true)).toMatchObject({
       failed: 1,
       tone: 'failed',
       partial: true,
     });
     const successes = runs.filter((run) => run.conclusion === 'success');
-    expect(ciAttention(successes, ['GitHub API rate limited']).tone).toBe('partial');
+    expect(ciAttention(successes, true).tone).toBe('partial');
   });
 
   test('filters runs into failed, active and latest views', () => {
@@ -843,6 +843,10 @@ describe('CI code flow view', () => {
     expect(headline(parse([...passed, cancelled]))).toEqual({ kind: 'unknown' });
     const undated = push('sample-api', 'failure', 'not a time');
     expect(headline(parse([...passed, undated]))).toEqual({ kind: 'unknown' });
+    // Same start time, different results: neither one is the newest, whatever the order.
+    const tied = [...passed, push('sample-api', 'failure', '2026-12-15T09:00:00Z')];
+    expect(headline(parse(tied))).toEqual({ kind: 'unknown' });
+    expect(headline(parse([...tied].reverse()))).toEqual({ kind: 'unknown' });
 
     await i18n.changeLanguage('en');
     expect(render({ locations: withMeta(allOff) })).toContain(
@@ -857,7 +861,7 @@ describe('CI code flow view', () => {
 
   test('never claims a pass from stale, failed or incomplete data', async () => {
     await i18n.changeLanguage('en');
-    const pass = 'Latest completed development checks passed';
+    const pass = 'Latest sampled checks on development pushes passed';
     const passed = { ...fixture, runs: [fixture.runs[0]] };
     const view = (extra: Record<string, unknown>, props = {}) =>
       renderToStaticMarkup(
@@ -874,6 +878,12 @@ describe('CI code flow view', () => {
     expect(view({}, { now: NOW + CI_STALE_MS })).not.toContain(pass);
     expect(view({}, { error: 'offline' })).not.toContain(pass);
     expect(view({ errors: ['GitHub rate limited'] })).not.toContain(pass);
+    // A run that cannot be read may be the failure.
+    for (const unreadable of [{ ...fixture.runs[0], status: null }, 'x']) {
+      const markup = view({ runs: [fixture.runs[0], unreadable] });
+      expect(markup).not.toContain(pass);
+      expect(markup).toContain('Some runs may be missing.');
+    }
     const old = { read_at: '2026-12-15T09:00:00Z' };
     expect(view({ locations: withMeta(old) })).not.toContain(pass);
     expect(view({ locations: withMeta({ read_at: null }) })).not.toContain(pass);

@@ -221,13 +221,13 @@
       "sample_other": "Based on {{count}} sampled runs",
       "partial": "No failed or active runs among the runs received",
       "unavailable": "GitHub run status unavailable",
-      "unavailable_detail": "The collector reported errors and returned no runs, so failures may be hidden."
+      "unavailable_detail": "No runs could be read, so failures may be hidden."
     },
     "headline": {
       "tests_off": "Main test suites are off for development PRs in all {{value}} tracked repos",
       "tests_off_some": "Main test suites are off for development PRs in {{repos}}",
       "failing": "Latest sampled development check failed in {{repos}}",
-      "passing": "Latest completed development checks passed",
+      "passing": "Latest sampled checks on development pushes passed",
       "unknown": "Development status not confirmed",
       "no_runs": "No GitHub runs sampled"
     },
@@ -235,7 +235,7 @@
     "stale_detail": "Data was generated {{age}}; it normally updates every 10 minutes.",
     "refresh_failed": "Refresh failed: {{message}}. Showing the last good data.",
     "partial": "Partial data.",
-    "partial_detail": "The collector reported errors below, so some runs may be missing.",
+    "partial_detail": "Some runs may be missing.",
     "runs_title": "Sampled runs",
     "runs_hint": "Durations include queue time",
     "run_filter": "Show runs",

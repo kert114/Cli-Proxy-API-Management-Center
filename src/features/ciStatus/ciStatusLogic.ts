@@ -42,19 +42,18 @@ export function orderRuns(runs: CiRun[]) {
 export type CiAttentionTone = 'failed' | 'active' | 'partial' | 'unavailable' | 'clear';
 
 /**
- * Summarizes the run sample. Collector errors mean the sample may be incomplete, so the page
- * never reports a clear feed then: no runs at all is "unavailable", some runs is "partial".
+ * Summarizes the run sample. The page never reports a clear feed from an
+ * incomplete one: no runs at all is "unavailable", some runs is "partial".
  */
-export function ciAttention(runs: CiRun[], errors: string[] = []) {
+export function ciAttention(runs: CiRun[], incomplete = false) {
   const failed = runs.filter(isRunFailed).length;
   const active = runs.filter(isRunActive).length;
-  const degraded = errors.length > 0;
-  const partial = degraded && runs.length > 0;
+  const partial = incomplete && runs.length > 0;
   const tone: CiAttentionTone = failed
     ? 'failed'
     : active
       ? 'active'
-      : degraded
+      : incomplete
         ? partial
           ? 'partial'
           : 'unavailable'
@@ -77,10 +76,13 @@ export function filterRuns(runs: CiRun[], filter: CiRunFilter) {
 export const defaultRunFilter = (runs: CiRun[]): CiRunFilter =>
   runs.some(isRunFailed) ? 'failed' : runs.some(isRunActive) ? 'active' : 'latest';
 
+const newest = (sorted: CiRun[]) => sorted.filter((run) => run.created === sorted[0].created);
+
 /**
  * Repositories whose last pass or failure of any workflow on `development` was a failure.
  * `passed` also needs every newest finished run to be a success: a newer cancelled or skipped
- * run means the latest code has no result.
+ * run means the latest code has no result. Runs that started at the same moment and disagree
+ * have no newest result either.
  */
 export function developmentHealth(runs: CiRun[]) {
   const finished = new Map<string, CiRun[]>();
@@ -94,10 +96,13 @@ export function developmentHealth(runs: CiRun[]) {
   for (const group of finished.values()) {
     group.sort((a, b) => (b.created ?? 0) - (a.created ?? 0));
     // Without a start time, nobody can say which result is newest.
-    if (group[0].conclusion !== 'success' || group.some((run) => run.created === undefined))
+    if (
+      group.some((run) => run.created === undefined) ||
+      newest(group).some((run) => run.conclusion !== 'success')
+    )
       passed = false;
-    const last = group.find((run) => isRunFailed(run) || run.conclusion === 'success');
-    if (last && isRunFailed(last)) failing.add(last.repo);
+    const last = newest(group.filter((run) => isRunFailed(run) || run.conclusion === 'success'));
+    if (last.length && last.every(isRunFailed)) failing.add(last[0].repo);
   }
   return { passed, failing: [...failing].sort() };
 }

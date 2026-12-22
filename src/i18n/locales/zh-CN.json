@@ -220,13 +220,13 @@
       "sample_other": "基于 {{count}} 个抽样运行",
       "partial": "已收到的运行中没有失败或进行中的运行",
       "unavailable": "GitHub 运行状态不可用",
-      "unavailable_detail": "采集器报告了错误且未返回任何运行，失败可能被隐藏。"
+      "unavailable_detail": "未能读取任何运行，失败可能被隐藏。"
     },
     "headline": {
       "tests_off": "全部 {{value}} 个跟踪仓库中 development PR 的主测试套件均已关闭",
       "tests_off_some": "以下仓库中 development PR 的主测试套件已关闭：{{repos}}",
       "failing": "以下仓库抽样中最近的 development 检查失败：{{repos}}",
-      "passing": "最近完成的 development 检查已通过",
+      "passing": "抽样中 development 推送的最新检查已通过",
       "unknown": "development 状态未确认",
       "no_runs": "未抽样到 GitHub 运行"
     },
@@ -234,7 +234,7 @@
     "stale_detail": "数据生成于{{age}}；通常每 10 分钟更新一次。",
     "refresh_failed": "刷新失败：{{message}}。正在显示上次成功获取的数据。",
     "partial": "数据不完整。",
-    "partial_detail": "采集器报告了以下错误，部分运行可能缺失。",
+    "partial_detail": "部分运行可能缺失。",
     "runs_title": "抽样运行",
     "runs_hint": "时长包含排队时间",
     "run_filter": "显示运行",

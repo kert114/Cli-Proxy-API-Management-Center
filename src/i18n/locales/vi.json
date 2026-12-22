@@ -221,13 +221,13 @@
       "sample_other": "Dựa trên {{count}} lượt chạy mẫu",
       "partial": "Không có lượt chạy lỗi hoặc đang chạy trong số lượt chạy đã nhận",
       "unavailable": "Trạng thái lượt chạy GitHub không khả dụng",
-      "unavailable_detail": "Bộ thu thập báo lỗi và không trả về lượt chạy nào, nên lỗi có thể bị ẩn."
+      "unavailable_detail": "Không đọc được lượt chạy nào, nên lỗi có thể bị ẩn."
     },
     "headline": {
       "tests_off": "Bộ kiểm thử chính cho PR vào development đang tắt ở cả {{value}} kho mã được theo dõi",
       "tests_off_some": "Bộ kiểm thử chính cho PR vào development đang tắt ở {{repos}}",
       "failing": "Lượt kiểm tra development gần nhất trong mẫu bị lỗi ở {{repos}}",
-      "passing": "Các lượt kiểm tra development hoàn tất gần nhất đã đạt",
+      "passing": "Các lượt kiểm tra gần nhất trong mẫu cho push lên development đã đạt",
       "unknown": "Chưa xác nhận được trạng thái development",
       "no_runs": "Không có lượt chạy GitHub nào trong mẫu"
     },
@@ -235,7 +235,7 @@
     "stale_detail": "Dữ liệu được tạo {{age}}; thường cập nhật mỗi 10 phút.",
     "refresh_failed": "Làm mới thất bại: {{message}}. Đang hiển thị dữ liệu tốt gần nhất.",
     "partial": "Dữ liệu chưa đầy đủ.",
-    "partial_detail": "Bộ thu thập báo các lỗi bên dưới, nên có thể thiếu một số lượt chạy.",
+    "partial_detail": "Có thể thiếu một số lượt chạy.",
     "runs_title": "Lượt chạy mẫu",
     "runs_hint": "Thời lượng bao gồm thời gian chờ",
     "run_filter": "Hiển thị lượt chạy",
