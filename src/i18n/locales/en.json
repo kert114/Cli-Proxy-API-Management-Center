@@ -203,7 +203,7 @@
     "open_thread": "Open thread {{title}} in T3 Code"
   },
   "ci_status": {
-    "subtitle": "GitHub Actions runs, costs and where jobs run",
+    "subtitle": "What runs, where, and what it costs",
     "generated": "Data generated {{time}}",
     "range": "Time range",
     "range_24h": "24h",
@@ -221,13 +221,21 @@
       "sample_other": "Based on {{count}} sampled runs",
       "partial": "No failed or active runs among the runs received",
       "unavailable": "GitHub run status unavailable",
-      "unavailable_detail": "The collector reported errors and returned no runs, so failures may be hidden."
+      "unavailable_detail": "No runs could be read, so failures may be hidden."
+    },
+    "headline": {
+      "tests_off": "Main test suites are off for development PRs in all {{value}} tracked repos",
+      "tests_off_some": "Main test suites are off for development PRs in {{repos}}",
+      "failing": "Latest sampled development check failed in {{repos}}",
+      "passing": "Latest completed checks on sampled development pushes passed",
+      "unknown": "Development status not confirmed",
+      "no_runs": "No GitHub runs sampled"
     },
     "stale": "Stale",
     "stale_detail": "Data was generated {{age}}; it normally updates every 10 minutes.",
     "refresh_failed": "Refresh failed: {{message}}. Showing the last good data.",
     "partial": "Partial data.",
-    "partial_detail": "The collector reported errors below, so some runs may be missing.",
+    "partial_detail": "Some runs may be missing.",
     "runs_title": "Sampled runs",
     "runs_hint": "Durations include queue time",
     "run_filter": "Show runs",
@@ -260,9 +268,6 @@
     "vs_previous_7d": "vs previous 7 days",
     "no_comparison": "No previous data",
     "no_change": "No change",
-    "trend": "Daily cost",
-    "trend_label": "Daily cost: {{values}}",
-    "no_trend": "Not enough daily data for a trend.",
     "window_missing": "This window was not reported.",
     "repos_title": "Costs by repository",
     "changes_hint": "Changes: first-parent development updates, tracked repositories only",
@@ -275,64 +280,31 @@
     "no_local": "No local executions reported.",
     "no_runners": "No runner breakdown for this window.",
     "flow": {
-      "title": "How jobs flow",
-      "hint": "Typical route for one change. Open a step for exact routing.",
-      "runs": "Runs",
-      "where": "Where",
+      "title": "How a change reaches production",
       "when": "When",
-      "label": "Label",
-      "exact": "Exact routing ({{value}})",
-      "other": "Other reported routes ({{value}})",
-      "no_exact": "No exact routing reported for this step.",
-      "not_reported": "The collector did not report exact routing, so only the typical route is shown.",
-      "branch_of_pr": "Branch of step 2",
-      "branch_note": "Branch of step 2. Release does not wait for it unless it is required.",
-      "steps": {
-        "local": {
-          "title": "Before push",
-          "trigger": "Git hooks run when you commit or push",
-          "where": "Git hooks run in your checkout. Eligible tests may move to the vm1 or vm2 Linux worker."
-        },
-        "pr": {
-          "title": "Pull request and development",
-          "trigger": "When a pull request opens or development updates",
-          "where": "GitHub Actions on Blacksmith and GitHub runners"
-        },
-        "full": {
-          "title": "Full CI",
-          "pill": "Conditional",
-          "trigger": "High-risk Platform changes require the full-ci label. You can also request full CI manually.",
-          "where": "GitHub Actions. PostgreSQL tests run against a PostgreSQL service in both repos. Playwright Chromium runs in Platform only, on a Blacksmith 8 vCPU runner against a mocked API."
-        },
-        "release": {
-          "title": "Pre-release rehearsal",
-          "trigger": "Required before marking a release candidate ready",
-          "where": "An isolated browser on hosted dev, outside GitHub Actions"
-        },
-        "manual": {
-          "title": "Hosted-dev smoke",
-          "pill": "Optional, manual",
-          "trigger": "Optional manual GitHub Actions run on Blacksmith, started from the Actions tab",
-          "where": "Runs against hosted dev. Signs in and checks pages; read-only."
-        }
-      },
-      "jobs": {
-        "checks": "Commit checks",
-        "affected": "Affected tests",
-        "heavy": "Heavy jobs",
-        "unit": "Unit tests",
-        "static": "Static checks",
-        "postgres": "PostgreSQL service tests · Platform and Pipelines",
-        "browser": "Playwright Chromium tests · Platform only",
-        "upload": "Upload",
-        "processed": "Wait for processing",
-        "ask": "Ask",
-        "open_source": "Open cited source",
-        "cleanup": "Cleanup",
-        "sign_in": "Sign in",
-        "pages": "Check pages"
-      }
+      "where": "Where",
+      "runs": "What runs",
+      "stops": "What can stop it",
+      "off": "Off",
+      "optional": "Optional",
+      "nothing_required": "No required checks",
+      "tests_optional": "GitHub does not require test results",
+      "tests_required": "Tests must pass in {{repos}}",
+      "size_note": "Times and costs are for a typical run in the last 7 days, at list price.",
+      "extras": "Other automated and manual jobs ({{value}})",
+      "changed": "Some details may be out of date. Changed since {{date}}: {{files}}",
+      "not_reported": "The code flow is not reported yet.",
+      "read": "Switches and merge rules read",
+      "rules_unavailable": "Merge rules unavailable",
+      "not_checked": "Not checked",
+      "off_in": "Off in {{repos}}",
+      "not_checked_in": "Not checked in {{repos}}",
+      "last_moved": "Last branch update",
+      "unread": "Some details are unconfirmed. Workflow files that could not be read: {{value}}",
+      "sample": "sample of {{value}}"
     },
+    "details_title": "Costs and machines",
+    "details_hint": "By repository, workflow and runner",
     "observed": {
       "title": "Observed activity",
       "hint": "Totals per machine and runner. They cannot attribute jobs to a step above.",
@@ -349,8 +321,6 @@
       "runner_github": "GitHub-hosted · {{os}}",
       "runner_arm": "{{name}} · Arm"
     },
-    "review_title": "Latest agent assessment",
-    "no_review": "No assessment yet.",
     "limits_title": "Source limits and notes",
     "limits": {
       "price": "Costs are estimates at Blacksmith list price, not invoice totals.",

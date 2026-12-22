@@ -1,33 +1,38 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconExternalLink, IconRefreshCw } from '@/components/ui/icons';
-import { Sparkline } from '@/features/dashboard/components/Sparkline';
 import pageStyles from '@/features/dashboard/WorkDashboard.module.scss';
-import type { CiRun, CiSnapshot, CiWindow } from '@/services/api/ciStatus';
+import type { CiRun, CiSnapshot } from '@/services/api/ciStatus';
 import {
   ciAttention,
+  ciHeadline,
   defaultRunFilter,
   filterRuns,
-  groupLocations,
   isCiStale,
   isRunActive,
   isRunFailed,
-  trendPoints,
-  windowPair,
+  type CiHeadline,
   type CiRange,
   type CiRunFilter,
 } from './ciStatusLogic';
-import { JobFlow, ObservedActivity } from './CiJobFlow';
-import { Delta, Section, Time, type Tone } from './CiStatusParts';
+import { CostDetails } from './CiCostDetails';
+import { CodeFlow } from './CiCodeFlow';
+import { Section, Time, type Tone } from './CiStatusParts';
 import { SpendTrendPanel } from './SpendTrendPanel';
 import { useFormatters } from './useCiFormatters';
 import styles from './CiStatusPage.module.scss';
 
 const RUN_PAGE = 6;
 const RUN_FILTERS = ['failed', 'active', 'latest'] as const;
-const COST_LIMIT = 8;
-const LIMIT_KEYS = ['price', 'overlap', 'changes', 'runs', 'local', 'cadence'] as const;
+const HEADLINE_TONES: Record<CiHeadline['kind'], string> = {
+  failing: 'failed',
+  tests_off: 'active',
+  tests_off_some: 'active',
+  // A sampled pass is history, not proof about the newest commit, so it is not green.
+  passing: 'partial',
+  unknown: 'partial',
+};
 
 export interface CiStatusViewProps {
   snapshot?: CiSnapshot;
@@ -36,6 +41,7 @@ export interface CiStatusViewProps {
   onRangeChange: (range: CiRange) => void;
   error?: string;
   loading?: boolean;
+  compact?: boolean;
   onRefresh?: () => void;
 }
 
@@ -144,112 +150,88 @@ function RunPanel({ runs, now }: { runs: CiRun[]; now: number }) {
   );
 }
 
-function SummaryTiles({
-  current,
-  previous,
-  previousLabel,
+function StatusCard({
+  snapshot,
+  now,
+  error,
 }: {
-  current?: CiWindow;
-  previous?: CiWindow;
-  previousLabel: string;
+  snapshot: CiSnapshot;
+  now: number;
+  error?: string;
 }) {
-  const { t, money, count, minutes } = useFormatters();
-  const now = current?.summary;
-  const before = previous?.summary;
-  const tiles = [
-    { key: 'cost', value: money(now?.cost), current: now?.cost, previous: before?.cost, f: money },
-    { key: 'jobs', value: count(now?.jobs), current: now?.jobs, previous: before?.jobs, f: count },
-    {
-      key: 'minutes',
-      value: minutes(now?.minutes),
-      current: now?.minutes,
-      previous: before?.minutes,
-      f: minutes,
-    },
-    {
-      key: 'failed',
-      value: money(now?.failed),
-      current: now?.failed,
-      previous: before?.failed,
-      f: money,
-    },
-    {
-      key: 'cancelled',
-      value: money(now?.cancelled),
-      current: now?.cancelled,
-      previous: before?.cancelled,
-      f: money,
-    },
-    {
-      key: 'rerun',
-      value: money(now?.rerun),
-      current: now?.rerun,
-      previous: before?.rerun,
-      f: money,
-    },
-  ] as const;
+  const { t, count, relative } = useFormatters();
+  const attention = ciAttention(snapshot.runs, snapshot.incomplete);
+  const stale = isCiStale(snapshot.generatedAt, now);
+  const reliable = !stale && error === undefined && !snapshot.incomplete;
+  // Switches can be older than the snapshot when only their own refresh failed.
+  const { flow } = snapshot;
+  const current = flow?.readAt !== undefined && !isCiStale(flow.readAt, now);
+  const headline = ciHeadline(snapshot.runs, current ? flow : undefined, reliable);
+  const sampled = [...new Set(snapshot.runs.map((run) => run.repo))].sort().join(', ');
+  const unavailable = attention.tone === 'unavailable';
+  const counts =
+    attention.failed || attention.active
+      ? [
+          attention.failed ? t('ci_status.attention.failed', { count: attention.failed }) : '',
+          attention.active ? t('ci_status.attention.active', { count: attention.active }) : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : t(`ci_status.attention.${attention.tone}`);
+  const tone = unavailable ? 'unavailable' : HEADLINE_TONES[headline.kind];
+  const title = !snapshot.runs.length && headline.kind === 'unknown' ? 'no_runs' : headline.kind;
   return (
-    <dl className={styles.tiles}>
-      {tiles.map((tile) => (
-        <div key={tile.key} className={styles.tile}>
-          <dt>{t(`ci_status.summary.${tile.key}`)}</dt>
-          <dd>
-            <strong>{tile.value}</strong>
-            <Delta
-              current={tile.current}
-              previous={tile.previous}
-              format={(value) => tile.f(value)}
-              label={previousLabel}
-            />
-          </dd>
+    <section className={styles.status} data-tone={tone} role="status">
+      <div className={styles.statusMain}>
+        <span className={styles.dot} aria-hidden="true" />
+        <div>
+          <h2>
+            {unavailable
+              ? counts
+              : t(`ci_status.headline.${title}`, {
+                  repos: 'repos' in headline ? headline.repos.join(', ') : '',
+                  value: 'total' in headline ? count(headline.total) : '',
+                })}
+          </h2>
+          <p>
+            {snapshot.runs.length > 0 && `${counts}. `}
+            {unavailable
+              ? t('ci_status.attention.unavailable_detail')
+              : t('ci_status.attention.sample', { count: snapshot.runs.length })}
+            {sampled && ` (${sampled})`}
+            {!reliable && current && headline.kind.startsWith('tests_off') && (
+              <>
+                {'. '}
+                {t('ci_status.flow.read')} <Time ms={flow?.readAt} now={now} />
+              </>
+            )}
+          </p>
         </div>
-      ))}
-    </dl>
-  );
-}
-
-function CostList({
-  rows,
-  previous,
-  previousLabel,
-  extra,
-}: {
-  rows: { name: string; cost: number | null; jobs: number | null; meta?: string }[];
-  previous?: Map<string, number | null>;
-  previousLabel: string;
-  extra?: (name: string) => ReactNode;
-}) {
-  const { t, money, count } = useFormatters();
-  if (rows.length === 0) return <p className={styles.muted}>{t('ci_status.no_costs')}</p>;
-  const sorted = [...rows].sort((a, b) => (b.cost ?? -1) - (a.cost ?? -1)).slice(0, COST_LIMIT);
-  const max = Math.max(0, ...sorted.map((row) => row.cost ?? 0));
-  return (
-    <ul className={styles.costs}>
-      {sorted.map((row) => (
-        <li key={row.name}>
-          <div className={styles.costName}>
-            <strong title={row.name}>{row.name}</strong>
-            <span className={styles.muted}>
-              {t('ci_status.jobs_count', { value: count(row.jobs) })}
-              {row.meta && ` · ${row.meta}`}
-              {extra?.(row.name)}
-            </span>
-          </div>
-          <div className={styles.costValue}>
-            <strong>{money(row.cost)}</strong>
-            <Delta
-              current={row.cost}
-              previous={previous?.get(row.name) ?? null}
-              format={money}
-              label={previousLabel}
-            />
-          </div>
-          <span className={styles.bar} aria-hidden="true">
-            <span style={{ width: `${max > 0 && row.cost ? (row.cost / max) * 100 : 0}%` }} />
-          </span>
-        </li>
-      ))}
-    </ul>
+      </div>
+      {(stale || error !== undefined || attention.partial || snapshot.errors.length > 0) && (
+        <ul className={styles.alerts}>
+          {stale && (
+            <li data-tone="warn">
+              <strong>{t('ci_status.stale')}</strong>{' '}
+              {t('ci_status.stale_detail', { age: relative(snapshot.generatedAt, now) })}
+            </li>
+          )}
+          {error !== undefined && (
+            <li data-tone="bad">{t('ci_status.refresh_failed', { message: error })}</li>
+          )}
+          {attention.partial && (
+            <li data-tone="warn">
+              <strong>{t('ci_status.partial')}</strong> {t('ci_status.partial_detail')}
+            </li>
+          )}
+          {snapshot.errors.map((item) => (
+            <li key={item} data-tone="bad">
+              {item}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -260,29 +242,12 @@ export function CiStatusView({
   onRangeChange,
   error,
   loading = false,
+  compact,
   onRefresh,
 }: CiStatusViewProps) {
-  const { t, money, count, absolute, relative } = useFormatters();
+  const { t, absolute } = useFormatters();
   const failed = error !== undefined;
   const message = error || t('ci_status.unknown_error');
-  const pair = snapshot ? windowPair(snapshot, range) : { current: undefined, previous: undefined };
-  const previousLabel = t(`ci_status.vs_previous_${range}`);
-  const attention = ciAttention(snapshot?.runs ?? [], snapshot?.errors ?? []);
-  const stale = snapshot ? isCiStale(snapshot.generatedAt, now) : false;
-  const points = trendPoints(pair.current, pair.previous);
-  const repoChanges = new Map(pair.current?.repos.map((repo) => [repo.name, repo.changes]));
-  const runners = pair.current?.runners;
-  const previousRunners = pair.previous?.runners;
-  const routing = groupLocations(snapshot?.locations);
-  const headline =
-    attention.tone === 'clear' || attention.tone === 'partial' || attention.tone === 'unavailable'
-      ? t(`ci_status.attention.${attention.tone}`)
-      : [
-          attention.failed ? t('ci_status.attention.failed', { count: attention.failed }) : '',
-          attention.active ? t('ci_status.attention.active', { count: attention.active }) : '',
-        ]
-          .filter(Boolean)
-          .join(' · ');
 
   return (
     <div className={pageStyles.page}>
@@ -295,193 +260,32 @@ export function CiStatusView({
               : t('ci_status.subtitle')}
           </p>
         </div>
-        <div className={styles.controls}>
-          <div className={styles.toggle} role="group" aria-label={t('ci_status.range')}>
-            {(['24h', '7d'] as const).map((value) => (
-              <Button
-                key={value}
-                size="sm"
-                variant={range === value ? 'secondary' : 'ghost'}
-                aria-pressed={range === value}
-                onClick={() => onRangeChange(value)}
-              >
-                {t(`ci_status.range_${value}`)}
-              </Button>
-            ))}
-          </div>
-          {onRefresh && (
+        {onRefresh && (
+          <div className={styles.controls}>
             <Button variant="secondary" size="sm" onClick={onRefresh} loading={loading}>
               {!loading && <IconRefreshCw size={14} aria-hidden="true" />} {t('common.refresh')}
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </header>
 
-      {!snapshot && (
+      {snapshot ? (
+        <>
+          <StatusCard snapshot={snapshot} now={now} error={failed ? message : undefined} />
+          <CodeFlow flow={snapshot.flow} now={now} compact={compact} />
+          <Section title={t('ci_status.runs_title')} hint={t('ci_status.runs_hint')}>
+            <RunPanel runs={snapshot.runs} now={now} />
+          </Section>
+          <SpendTrendPanel trend={snapshot.spendTrend} />
+          <CostDetails snapshot={snapshot} range={range} onRangeChange={onRangeChange} />
+        </>
+      ) : (
         <div role="status">
           <EmptyState
             title={failed ? t('ci_status.unavailable') : t('common.loading')}
             description={failed ? t('ci_status.error', { message }) : undefined}
           />
         </div>
-      )}
-
-      {snapshot && (
-        <>
-          <div className={styles.top}>
-            <section className={styles.status} data-tone={attention.tone} role="status">
-              <div className={styles.statusMain}>
-                <span className={styles.dot} aria-hidden="true" />
-                <div>
-                  <h2>{headline}</h2>
-                  <p>
-                    {attention.tone === 'unavailable'
-                      ? t('ci_status.attention.unavailable_detail')
-                      : t('ci_status.attention.sample', { count: snapshot.runs.length })}
-                  </p>
-                </div>
-              </div>
-              {(stale || failed || attention.partial || snapshot.errors.length > 0) && (
-                <ul className={styles.alerts}>
-                  {stale && (
-                    <li data-tone="warn">
-                      <strong>{t('ci_status.stale')}</strong>{' '}
-                      {t('ci_status.stale_detail', {
-                        age: relative(snapshot.generatedAt, now),
-                      })}
-                    </li>
-                  )}
-                  {failed && <li data-tone="bad">{t('ci_status.refresh_failed', { message })}</li>}
-                  {attention.partial && (
-                    <li data-tone="warn">
-                      <strong>{t('ci_status.partial')}</strong> {t('ci_status.partial_detail')}
-                    </li>
-                  )}
-                  {snapshot.errors.map((item) => (
-                    <li key={item} data-tone="bad">
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-            <Section
-              title={t('ci_status.review_title')}
-              hint={
-                snapshot.review?.generatedAt !== undefined ? (
-                  <Time ms={snapshot.review.generatedAt} now={now} />
-                ) : undefined
-              }
-            >
-              {snapshot.review ? (
-                <div className={styles.review}>
-                  <p>{snapshot.review.summary}</p>
-                  {snapshot.review.findings.length > 0 && (
-                    <ul>
-                      {snapshot.review.findings.map((finding) => (
-                        <li key={finding}>{finding}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ) : (
-                <p className={styles.muted}>{t('ci_status.no_review')}</p>
-              )}
-            </Section>
-          </div>
-
-          <SpendTrendPanel trend={snapshot.spendTrend} />
-
-          <Section title={t('ci_status.runs_title')} hint={t('ci_status.runs_hint')}>
-            <RunPanel runs={snapshot.runs} now={now} />
-          </Section>
-
-          <JobFlow routing={routing} />
-
-          <ObservedActivity
-            local={snapshot.local}
-            runners={runners}
-            previousRunners={previousRunners}
-            coverage={routing.groups.coverage}
-            range={range}
-            previousLabel={previousLabel}
-          />
-
-          <Section title={t(`ci_status.window_${range}`)} hint={t('ci_status.costs_hint')}>
-            {pair.current ? (
-              <>
-                <SummaryTiles
-                  current={pair.current}
-                  previous={pair.previous}
-                  previousLabel={previousLabel}
-                />
-                <div className={styles.trend}>
-                  <div className={styles.trendHeading}>
-                    <span>{t('ci_status.trend')}</span>
-                    {points.length > 0 && (
-                      <span className={styles.muted}>
-                        {points[0].date} → {points[points.length - 1].date}
-                      </span>
-                    )}
-                  </div>
-                  {points.length > 1 ? (
-                    <Sparkline
-                      points={points.map((point) => point.cost)}
-                      ariaLabel={t('ci_status.trend_label', {
-                        values: points
-                          .map((point) => `${point.date} ${money(point.cost)}`)
-                          .join(', '),
-                      })}
-                    />
-                  ) : (
-                    <p className={styles.muted}>{t('ci_status.no_trend')}</p>
-                  )}
-                </div>
-              </>
-            ) : (
-              <p className={styles.muted}>{t('ci_status.window_missing')}</p>
-            )}
-          </Section>
-
-          <div className={styles.grid}>
-            <Section title={t('ci_status.repos_title')} hint={t('ci_status.changes_hint')}>
-              <CostList
-                rows={pair.current?.repos ?? []}
-                previous={new Map(pair.previous?.repos.map((repo) => [repo.name, repo.cost]))}
-                previousLabel={previousLabel}
-                extra={(name) =>
-                  ` · ${t('ci_status.changes_count', { value: count(repoChanges.get(name)) })}`
-                }
-              />
-            </Section>
-            <Section title={t('ci_status.workflows_title')}>
-              <CostList
-                rows={pair.current?.workflows ?? []}
-                previous={new Map(pair.previous?.workflows.map((item) => [item.name, item.cost]))}
-                previousLabel={previousLabel}
-              />
-            </Section>
-          </div>
-
-          <section className={styles.panel}>
-            <details className={styles.limitsDisclosure}>
-              <summary>
-                {t('ci_status.limits_title')}{' '}
-                <span className={styles.muted}>
-                  ({count(LIMIT_KEYS.length + snapshot.notes.length)})
-                </span>
-              </summary>
-              <ul className={styles.limits}>
-                {LIMIT_KEYS.map((key) => (
-                  <li key={key}>{t(`ci_status.limits.${key}`)}</li>
-                ))}
-                {snapshot.notes.map((note) => (
-                  <li key={note}>{note}</li>
-                ))}
-              </ul>
-            </details>
-          </section>
-        </>
       )}
     </div>
   );

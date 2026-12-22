@@ -1,4 +1,4 @@
-import type { CiLocation, CiRun, CiSnapshot, CiWindow } from '@/services/api/ciStatus';
+import type { CiFlow, CiRun, CiSnapshot } from '@/services/api/ciStatus';
 
 export const CI_POLL_MS = 60_000;
 export const CI_STALE_MS = 30 * 60_000;
@@ -42,19 +42,18 @@ export function orderRuns(runs: CiRun[]) {
 export type CiAttentionTone = 'failed' | 'active' | 'partial' | 'unavailable' | 'clear';
 
 /**
- * Summarizes the run sample. Collector errors mean the sample may be incomplete, so the page
- * never reports a clear feed then: no runs at all is "unavailable", some runs is "partial".
+ * Summarizes the run sample. The page never reports a clear feed from an
+ * incomplete one: no runs at all is "unavailable", some runs is "partial".
  */
-export function ciAttention(runs: CiRun[], errors: string[] = []) {
+export function ciAttention(runs: CiRun[], incomplete = false) {
   const failed = runs.filter(isRunFailed).length;
   const active = runs.filter(isRunActive).length;
-  const degraded = errors.length > 0;
-  const partial = degraded && runs.length > 0;
+  const partial = incomplete && runs.length > 0;
   const tone: CiAttentionTone = failed
     ? 'failed'
     : active
       ? 'active'
-      : degraded
+      : incomplete
         ? partial
           ? 'partial'
           : 'unavailable'
@@ -77,62 +76,55 @@ export function filterRuns(runs: CiRun[], filter: CiRunFilter) {
 export const defaultRunFilter = (runs: CiRun[]): CiRunFilter =>
   runs.some(isRunFailed) ? 'failed' : runs.some(isRunActive) ? 'active' : 'latest';
 
+const newest = (sorted: CiRun[]) => sorted.filter((run) => run.created === sorted[0].created);
+
 /**
- * Joins daily costs of the previous and current windows. Rolling UTC windows split their
- * boundary date between both windows, so that date's costs are summed. Windows that do not
- * share an exact boundary (for example from different cached collector runs) are not joined.
+ * Repositories whose last pass or failure of any workflow on `development` was a failure.
+ * `passed` also needs every newest finished run to be a success: a newer cancelled or skipped
+ * run means the latest code has no result. Runs that started at the same moment and disagree
+ * have no newest result either.
  */
-export function trendPoints(current?: CiWindow, previous?: CiWindow) {
-  const touching =
-    previous?.end !== undefined && current?.start !== undefined && previous.end === current.start;
-  const byDate = new Map<string, number>();
-  for (const point of [...(touching ? previous.daily : []), ...(current?.daily ?? [])]) {
-    byDate.set(point.date, (byDate.get(point.date) ?? 0) + point.cost);
+export function developmentHealth(runs: CiRun[]) {
+  const finished = new Map<string, CiRun[]>();
+  for (const run of runs) {
+    if (run.event !== 'push' || run.branch !== 'development' || isRunActive(run)) continue;
+    const key = `${run.repo}/${run.workflow}`;
+    finished.set(key, [...(finished.get(key) ?? []), run]);
   }
-  return [...byDate].sort(([a], [b]) => a.localeCompare(b)).map(([date, cost]) => ({ date, cost }));
+  const failing = new Set<string>();
+  let passed = finished.size > 0;
+  for (const group of finished.values()) {
+    group.sort((a, b) => (b.created ?? 0) - (a.created ?? 0));
+    // Without a start time, nobody can say which result is newest.
+    if (
+      group.some((run) => run.created === undefined) ||
+      newest(group).some((run) => run.conclusion !== 'success')
+    )
+      passed = false;
+    const last = newest(group.filter((run) => isRunFailed(run) || run.conclusion === 'success'));
+    if (last.length && last.every(isRunFailed)) failing.add(last[0].repo);
+  }
+  return { passed, failing: [...failing].sort() };
 }
 
-export type CiRouteStage = 'local' | 'pr' | 'full' | 'release' | 'manual' | 'coverage';
-export type CiRouteGroup = CiRouteStage | 'other';
-
-const ROUTE_STAGES = new Map<string, CiRouteStage>([
-  ['commit and push', 'local'],
-  ['affected tests', 'local'],
-  ['heavy work', 'local'],
-  ['platform pr and development', 'pr'],
-  ['pipelines pr and development', 'pr'],
-  ['postgresql', 'full'],
-  ['platform browser gate', 'full'],
-  ['ai brain release rehearsal', 'release'],
-  ['hosted-dev smoke', 'manual'],
-  ['cost coverage', 'coverage'],
-]);
-
-const routeKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+export type CiHeadline =
+  | { kind: 'failing' | 'tests_off_some'; repos: string[] }
+  | { kind: 'tests_off'; total: number }
+  | { kind: 'passing' | 'unknown' };
 
 /**
- * Sorts the collector's reported job locations into the flow chart's steps. Names the page does
- * not recognise land in `other` so new routes stay visible; exact repeats are shown once.
+ * The one thing to know first. Switched-off tests come before a passing branch, because an old
+ * pass says nothing about code that nobody tested. `reliable` is false when the data is old or
+ * incomplete: the page then never claims a pass.
  */
-export function groupLocations(locations: CiLocation[] | undefined) {
-  const groups: Record<CiRouteGroup, CiLocation[]> = {
-    local: [],
-    pr: [],
-    full: [],
-    release: [],
-    manual: [],
-    coverage: [],
-    other: [],
-  };
-  const seen = new Set<string>();
-  for (const location of locations ?? []) {
-    const key = routeKey(location.name);
-    const id = JSON.stringify([key, location.where.trim(), location.when.trim()]);
-    if (seen.has(id)) continue;
-    seen.add(id);
-    groups[ROUTE_STAGES.get(key) ?? 'other'].push(location);
-  }
-  return { reported: seen.size > 0, groups };
+export function ciHeadline(runs: CiRun[], flow: CiFlow | undefined, reliable: boolean): CiHeadline {
+  const { off, unknown, total } = flow?.tests ?? { off: [], unknown: [], total: 0 };
+  if (total > 0 && off.length === total) return { kind: 'tests_off', total };
+  const health = developmentHealth(runs);
+  if (health.failing.length) return { kind: 'failing', repos: health.failing };
+  if (off.length) return { kind: 'tests_off_some', repos: off };
+  const known = total > 0 && !unknown.length && !flow?.unread.length;
+  return { kind: reliable && known && health.passed ? 'passing' : 'unknown' };
 }
 
 export type CiRunnerDescription =

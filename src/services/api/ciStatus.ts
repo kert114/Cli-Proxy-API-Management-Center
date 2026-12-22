@@ -45,7 +45,6 @@ export interface CiWindow {
   summary: CiSummary | null;
   repos: CiRepoCost[];
   workflows: CiWorkflowCost[];
-  daily: { date: string; cost: number }[];
   runners?: CiRunnerCost[];
 }
 
@@ -53,6 +52,8 @@ export interface CiRun {
   repo: string;
   workflow: string;
   event?: string;
+  /** Only reported for the integration branch, `development`. */
+  branch?: string;
   kind?: string;
   sha?: string;
   status: string;
@@ -70,16 +71,62 @@ export interface CiLocal {
   failed: Num;
 }
 
-export interface CiReview {
-  generatedAt?: number;
-  summary: string;
-  findings: string[];
+/** Middle values over recent runs of one route. */
+export interface CiRunSize {
+  minutes: number;
+  jobs: number;
+  cost: Num;
+  sample: number;
+  /** Which runs were measured, when that is not obvious from the row. */
+  label?: string;
 }
 
-export interface CiLocation {
+export interface CiFlowRun {
+  scope: string;
+  what: string;
+  /** `off`: it no longer starts by itself. `unknown`: its switch could not be read. */
+  state?: 'off' | 'unknown';
+  /** Repositories in a shared row that are switched off or could not be read. */
+  offIn: string[];
+  unknownIn: string[];
+  /** When this last changed what is deployed. */
+  last?: number;
+  /** Something here does not work the way a reader would expect. */
+  warn: boolean;
+  size?: CiRunSize;
+}
+
+export interface CiGate {
+  /** Repositories grouped by what GitHub requires, biggest group first. Null: nothing. */
+  groups: { repos: string[]; rule: string | null }[];
+  /** Repositories that require a test or lint result. Null when a check is not recognised. */
+  tests: string[] | null;
+}
+
+export interface CiFlowStep {
+  step: number;
+  /** An optional extra on top of the numbered step, not a step of its own. */
+  branch: boolean;
   name: string;
-  where: string;
   when: string;
+  where: string;
+  runs: CiFlowRun[];
+  stops?: string;
+  /** Null when the step has merge rules but they could not be read. */
+  gate?: CiGate | null;
+}
+
+export interface CiFlow {
+  checked?: string;
+  /** Oldest live reading of switches and merge rules in use. */
+  readAt?: number;
+  /** Repositories whose test suite does not start on pull requests. Missing when unusable. */
+  tests?: { off: string[]; unknown: string[]; total: number };
+  changed: string[];
+  /** Workflow files behind this text that could not be read. */
+  unread: string[];
+  steps: CiFlowStep[];
+  extras: { name: string; when: string; where: string }[];
 }
 
 export interface SpendDay {
@@ -99,12 +146,13 @@ export interface SpendTrend {
 export interface CiSnapshot {
   generatedAt: number;
   errors: string[];
+  /** The collector reported errors, or some of its runs are missing or lack key fields. */
+  incomplete: boolean;
   notes: string[];
   windows: Partial<Record<CiWindowLabel, CiWindow>>;
   runs: CiRun[];
   local: CiLocal[];
-  review?: CiReview;
-  locations?: CiLocation[];
+  flow?: CiFlow;
   spendTrend?: SpendTrend;
 }
 
@@ -118,6 +166,9 @@ const time = (value: unknown) => {
 };
 const texts = (value: unknown) =>
   Array.isArray(value) ? value.flatMap((item) => text(item) ?? []) : [];
+/** Every item, trimmed, or nothing when any of them is unusable. */
+const textList = (value: unknown) =>
+  Array.isArray(value) && texts(value).length === value.length ? texts(value) : undefined;
 const records = (value: unknown) => (Array.isArray(value) ? value.filter(isRecord) : []);
 
 const isoDate = (value: unknown) => {
@@ -178,11 +229,6 @@ function parseWindow(value: Record<string, unknown>): CiWindow | undefined {
       value.repos
     ),
     workflows: named(workflow)(value.workflows),
-    daily: records(value.daily).flatMap((item) => {
-      const date = text(item.date);
-      const cost = num(item.cost);
-      return date && /^\d{4}-\d{2}-\d{2}$/.test(date) && cost !== null ? [{ date, cost }] : [];
-    }),
     runners: Array.isArray(value.runners)
       ? named((item, name) => ({ ...workflow(item, name), minutes: num(item.minutes) }))(
           value.runners
@@ -217,6 +263,96 @@ function parseSpendTrend(value: unknown): SpendTrend | undefined {
   return repos.length ? { start, end, partialDate: isoDate(value.partial_date), repos } : undefined;
 }
 
+function parseSize(value: unknown): CiRunSize | undefined {
+  if (!isRecord(value)) return undefined;
+  const minutes = num(value.minutes);
+  const jobs = num(value.jobs);
+  const sample = num(value.sample);
+  return minutes === null || jobs === null || !sample
+    ? undefined
+    : { minutes, jobs, cost: num(value.cost), sample, label: text(value.label) };
+}
+
+/** A malformed gate must read as unavailable, never as "nothing is required". */
+function parseGate(value: unknown): CiGate | null {
+  if (!isRecord(value) || !Array.isArray(value.groups) || !value.groups.length) return null;
+  const groups = records(value.groups).flatMap((group) => {
+    const repos = textList(group.repos);
+    return repos?.length && (group.rule === null || text(group.rule))
+      ? [{ repos, rule: text(group.rule) ?? null }]
+      : [];
+  });
+  if (groups.length !== value.groups.length) return null;
+  return { groups, tests: textList(value.tests) ?? null };
+}
+
+function parseStep(item: Record<string, unknown>): CiFlowStep | undefined {
+  const name = text(item.name);
+  const step = num(item.step);
+  if (!name || step === null) return undefined;
+  return {
+    step,
+    branch: item.kind === 'branch',
+    name,
+    when: text(item.when) ?? '',
+    where: text(item.where) ?? '',
+    runs: records(item.runs).flatMap((run) => {
+      const scope = text(run.scope);
+      const what = text(run.what);
+      return scope && what
+        ? [
+            {
+              scope,
+              what,
+              state: run.state === 'off' || run.state === 'unknown' ? run.state : undefined,
+              offIn: texts(run.off_in),
+              unknownIn: texts(run.unknown_in),
+              last: time(run.last),
+              warn: run.warn === true,
+              size: parseSize(run.size),
+            },
+          ]
+        : [];
+    }),
+    stops: text(item.stops),
+    gate: 'gate' in item ? parseGate(item.gate) : undefined,
+  };
+}
+
+/** Lists that overlap, repeat or exceed the total would support a false claim, so drop them. */
+function parseTests(meta: Record<string, unknown>): CiFlow['tests'] {
+  const total = meta.tests_total;
+  const off = textList(meta.tests_off);
+  const unknown = textList(meta.tests_unknown);
+  if (!off || !unknown || !textList(meta.unread) || !Number.isSafeInteger(total)) return undefined;
+  const names = [...off, ...unknown];
+  return new Set(names).size === names.length && Number(total) >= Math.max(names.length, 1)
+    ? { off, unknown, total: Number(total) }
+    : undefined;
+}
+
+/** The backend passes `locations` through unchanged, so the code flow travels in it. */
+function parseFlow(value: unknown): CiFlow | undefined {
+  const items = records(value);
+  const steps = items.flatMap((item) =>
+    item.kind === 'step' || item.kind === 'branch' ? (parseStep(item) ?? []) : []
+  );
+  if (!steps.length) return undefined;
+  const meta = items.find((item) => item.kind === 'meta') ?? {};
+  return {
+    checked: isoDate(meta.checked),
+    readAt: time(meta.read_at),
+    tests: parseTests(meta),
+    changed: texts(meta.changed),
+    unread: texts(meta.unread),
+    steps,
+    extras: items.flatMap((item) => {
+      const name = item.kind === 'extra' ? text(item.name) : undefined;
+      return name ? [{ name, when: text(item.when) ?? '', where: text(item.where) ?? '' }] : [];
+    }),
+  };
+}
+
 function parseRun(value: Record<string, unknown>): CiRun | undefined {
   const repo = repoName(value.repo);
   const workflow = text(value.workflow);
@@ -227,6 +363,7 @@ function parseRun(value: Record<string, unknown>): CiRun | undefined {
     repo,
     workflow,
     event: text(value.event),
+    branch: text(value.branch),
     kind: text(value.kind),
     sha: sha && /^[0-9a-f]{7,40}$/i.test(sha) ? sha.slice(0, 7).toLowerCase() : undefined,
     status,
@@ -249,35 +386,27 @@ export function parseCiSnapshot(payload: unknown): CiSnapshot {
     const parsed = parseWindow(item);
     if (parsed && !windows[parsed.label]) windows[parsed.label] = parsed;
   }
-  const review = isRecord(payload.review) ? payload.review : undefined;
-  const reviewSummary = text(review?.summary);
+  const errors = texts(payload.errors);
+  const rows = records(payload.runs);
+  const runs = rows.flatMap((item) => parseRun(item) ?? []);
+  // The collector sends `branch: null` for other branches. A push without either is unreadable.
+  const unclear = rows.some(
+    ({ event, branch }) => !text(event) || (event === 'push' && branch !== null && !text(branch))
+  );
   return {
     generatedAt,
-    errors: texts(payload.errors),
+    errors,
+    incomplete: errors.length > 0 || unclear || runs.length < payload.runs.length,
     notes: texts(payload.notes),
     windows,
-    runs: records(payload.runs).flatMap((item) => parseRun(item) ?? []),
+    runs,
     local: records(payload.local).flatMap((item) => {
       const host = text(item.host);
       return host
         ? [{ host, jobs: num(item.jobs), seconds: num(item.seconds), failed: num(item.failed) }]
         : [];
     }),
-    review:
-      review && reviewSummary
-        ? {
-            generatedAt: time(review.generated_at),
-            summary: reviewSummary,
-            findings: texts(review.findings),
-          }
-        : undefined,
-    locations: Array.isArray(payload.locations)
-      ? records(payload.locations).flatMap((item) => {
-          const name = text(item.name);
-          const where = text(item.where);
-          return name && where ? [{ name, where, when: text(item.when) ?? '' }] : [];
-        })
-      : undefined,
+    flow: parseFlow(payload.locations),
     spendTrend: parseSpendTrend(payload.spend_trend),
   };
 }

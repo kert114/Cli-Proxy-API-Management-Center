@@ -203,7 +203,7 @@
     "open_thread": "Mở luồng {{title}} trong T3 Code"
   },
   "ci_status": {
-    "subtitle": "Lượt chạy GitHub Actions, chi phí và nơi công việc chạy",
+    "subtitle": "Chạy gì, ở đâu và tốn bao nhiêu",
     "generated": "Dữ liệu tạo lúc {{time}}",
     "range": "Khoảng thời gian",
     "range_24h": "24 giờ",
@@ -221,13 +221,21 @@
       "sample_other": "Dựa trên {{count}} lượt chạy mẫu",
       "partial": "Không có lượt chạy lỗi hoặc đang chạy trong số lượt chạy đã nhận",
       "unavailable": "Trạng thái lượt chạy GitHub không khả dụng",
-      "unavailable_detail": "Bộ thu thập báo lỗi và không trả về lượt chạy nào, nên lỗi có thể bị ẩn."
+      "unavailable_detail": "Không đọc được lượt chạy nào, nên lỗi có thể bị ẩn."
+    },
+    "headline": {
+      "tests_off": "Bộ kiểm thử chính cho PR vào development đang tắt ở cả {{value}} kho mã được theo dõi",
+      "tests_off_some": "Bộ kiểm thử chính cho PR vào development đang tắt ở {{repos}}",
+      "failing": "Lượt kiểm tra development gần nhất trong mẫu bị lỗi ở {{repos}}",
+      "passing": "Các lượt kiểm tra hoàn tất gần nhất trong mẫu cho push lên development đã đạt",
+      "unknown": "Chưa xác nhận được trạng thái development",
+      "no_runs": "Không có lượt chạy GitHub nào trong mẫu"
     },
     "stale": "Đã cũ",
     "stale_detail": "Dữ liệu được tạo {{age}}; thường cập nhật mỗi 10 phút.",
     "refresh_failed": "Làm mới thất bại: {{message}}. Đang hiển thị dữ liệu tốt gần nhất.",
     "partial": "Dữ liệu chưa đầy đủ.",
-    "partial_detail": "Bộ thu thập báo các lỗi bên dưới, nên có thể thiếu một số lượt chạy.",
+    "partial_detail": "Có thể thiếu một số lượt chạy.",
     "runs_title": "Lượt chạy mẫu",
     "runs_hint": "Thời lượng bao gồm thời gian chờ",
     "run_filter": "Hiển thị lượt chạy",
@@ -260,9 +268,6 @@
     "vs_previous_7d": "so với 7 ngày trước đó",
     "no_comparison": "Không có dữ liệu kỳ trước",
     "no_change": "Không đổi",
-    "trend": "Chi phí theo ngày",
-    "trend_label": "Chi phí theo ngày: {{values}}",
-    "no_trend": "Chưa đủ dữ liệu theo ngày để vẽ xu hướng.",
     "window_missing": "Khoảng thời gian này chưa được báo cáo.",
     "repos_title": "Chi phí theo kho mã",
     "changes_hint": "Thay đổi: cập nhật development theo cha đầu tiên, chỉ kho được theo dõi",
@@ -275,64 +280,31 @@
     "no_local": "Chưa có lượt chạy cục bộ được báo cáo.",
     "no_runners": "Không có phân tích runner cho khoảng này.",
     "flow": {
-      "title": "Luồng chạy job",
-      "hint": "Lộ trình điển hình cho một thay đổi. Mở từng bước để xem định tuyến chính xác.",
-      "runs": "Chạy gì",
-      "where": "Ở đâu",
+      "title": "Thay đổi đi đến production như thế nào",
       "when": "Khi nào",
-      "label": "Nhãn",
-      "exact": "Định tuyến chính xác ({{value}})",
-      "other": "Các tuyến khác được báo cáo ({{value}})",
-      "no_exact": "Bước này chưa có định tuyến chính xác được báo cáo.",
-      "not_reported": "Bộ thu thập không báo cáo định tuyến chính xác, nên chỉ hiển thị lộ trình điển hình.",
-      "branch_of_pr": "Nhánh của bước 2",
-      "branch_note": "Nhánh của bước 2. Bản phát hành không chờ nhánh này trừ khi nó bắt buộc.",
-      "steps": {
-        "local": {
-          "title": "Trước khi push",
-          "trigger": "Git hook chạy khi bạn commit hoặc push",
-          "where": "Git hook chạy trong bản checkout của bạn. Các bài kiểm thử phù hợp có thể chuyển sang máy Linux vm1 hoặc vm2."
-        },
-        "pr": {
-          "title": "Pull request và development",
-          "trigger": "Khi mở pull request hoặc development được cập nhật",
-          "where": "GitHub Actions trên runner Blacksmith và GitHub"
-        },
-        "full": {
-          "title": "CI đầy đủ",
-          "pill": "Có điều kiện",
-          "trigger": "Thay đổi Platform rủi ro cao bắt buộc có nhãn full-ci. Bạn cũng có thể yêu cầu CI đầy đủ thủ công.",
-          "where": "GitHub Actions. Kiểm thử PostgreSQL chạy với dịch vụ PostgreSQL ở cả hai repo. Playwright Chromium chỉ chạy ở Platform, trên runner Blacksmith 8 vCPU với API giả lập."
-        },
-        "release": {
-          "title": "Diễn tập trước phát hành",
-          "trigger": "Bắt buộc trước khi đánh dấu bản ứng viên phát hành là sẵn sàng",
-          "where": "Trình duyệt cô lập trên hosted dev, ngoài GitHub Actions"
-        },
-        "manual": {
-          "title": "Smoke trên hosted dev",
-          "pill": "Tùy chọn, thủ công",
-          "trigger": "Lần chạy GitHub Actions thủ công, tùy chọn, trên Blacksmith, khởi động từ tab Actions",
-          "where": "Chạy với hosted dev. Đăng nhập và kiểm tra các trang; chỉ đọc."
-        }
-      },
-      "jobs": {
-        "checks": "Kiểm tra commit",
-        "affected": "Test bị ảnh hưởng",
-        "heavy": "Job nặng",
-        "unit": "Unit test",
-        "static": "Kiểm tra tĩnh",
-        "postgres": "Kiểm thử dịch vụ PostgreSQL · Platform và Pipelines",
-        "browser": "Kiểm thử Playwright Chromium · chỉ Platform",
-        "upload": "Tải lên",
-        "processed": "Chờ xử lý",
-        "ask": "Hỏi",
-        "open_source": "Mở nguồn được trích dẫn",
-        "cleanup": "Dọn dẹp",
-        "sign_in": "Đăng nhập",
-        "pages": "Kiểm tra trang"
-      }
+      "where": "Ở đâu",
+      "runs": "Chạy gì",
+      "stops": "Điều gì có thể chặn",
+      "off": "Đã tắt",
+      "optional": "Tùy chọn",
+      "nothing_required": "Không có kiểm tra bắt buộc",
+      "tests_optional": "GitHub không yêu cầu kết quả kiểm thử",
+      "tests_required": "Kiểm thử phải đạt ở {{repos}}",
+      "size_note": "Thời gian và chi phí là của một lượt chạy điển hình trong 7 ngày qua, theo giá niêm yết.",
+      "extras": "Các tác vụ tự động và thủ công khác ({{value}})",
+      "changed": "Một số chi tiết có thể đã cũ. Thay đổi kể từ {{date}}: {{files}}",
+      "not_reported": "Chưa có báo cáo về luồng mã.",
+      "read": "Đọc công tắc và quy tắc hợp nhất",
+      "rules_unavailable": "Không đọc được quy tắc hợp nhất",
+      "not_checked": "Chưa kiểm tra",
+      "off_in": "Đã tắt ở {{repos}}",
+      "not_checked_in": "Chưa kiểm tra ở {{repos}}",
+      "last_moved": "Lần cập nhật nhánh gần nhất",
+      "unread": "Một số chi tiết chưa được xác nhận. Số tệp quy trình không đọc được: {{value}}",
+      "sample": "mẫu {{value}}"
     },
+    "details_title": "Chi phí và máy",
+    "details_hint": "Theo kho mã, quy trình và runner",
     "observed": {
       "title": "Hoạt động ghi nhận",
       "hint": "Tổng theo máy và runner. Không thể gán job cho một bước ở trên.",
@@ -349,8 +321,6 @@
       "runner_github": "GitHub-hosted · {{os}}",
       "runner_arm": "{{name}} · Arm"
     },
-    "review_title": "Đánh giá mới nhất của tác nhân",
-    "no_review": "Chưa có đánh giá.",
     "limits_title": "Giới hạn nguồn dữ liệu và ghi chú",
     "limits": {
       "price": "Chi phí là ước tính theo giá niêm yết Blacksmith, không phải hóa đơn.",

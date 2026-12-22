@@ -72,13 +72,6 @@
   }
 }
 
-.top {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-  gap: 22px;
-  align-items: start;
-}
-
 .runFilters {
   display: inline-flex;
   flex-wrap: wrap;
@@ -318,19 +311,6 @@
   }
 }
 
-.trend {
-  margin-top: 12px;
-}
-
-.trendHeading {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-bottom: 6px;
-  font-size: 12px;
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
@@ -394,21 +374,6 @@
   }
 }
 
-.review {
-  font-size: 13px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-
-  p {
-    margin: 0;
-  }
-
-  ul {
-    margin: 8px 0 0;
-    padding-left: 18px;
-  }
-}
-
 .limits {
   display: grid;
   gap: 4px;
@@ -437,333 +402,247 @@
   border: 0;
 }
 
+/* ---------- Code flow ---------- */
+
+/* Columns follow the width the sidebar leaves, not the window. */
+.flow,
+.flowExtras {
+  container-type: inline-size;
+}
+
 .flow {
-  --flow-gap: 30px;
-  --branch-gap: 18px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: var(--flow-gap);
-  row-gap: var(--branch-gap);
-  margin: 0;
+  margin: 0 0 10px;
   padding: 0;
   list-style: none;
 }
 
-.step {
+.flowStep {
+  --rail: 22px;
   position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 0.9fr);
+  gap: 6px 18px;
+  padding: 14px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  border-top: 1px solid var(--border-color);
 
-  > .stepCard {
-    flex: 1;
-  }
-
-  /* Main route: an arrow from each main card to the next one in the same row. */
-  &:not(:last-child) > .stepCard::after {
+  /* The line that carries a change from one step to the next. */
+  &:not(:last-child)::before {
     content: '';
     position: absolute;
-    top: 14px;
-    right: calc(var(--flow-gap) / -2 - 5px);
-    width: 9px;
-    height: 9px;
-    border-top: 2px solid var(--text-tertiary);
-    border-right: 2px solid var(--text-tertiary);
-    transform: rotate(45deg);
+    top: 36px;
+    bottom: -14px;
+    left: calc(var(--rail) / 2 - 1px);
+    border-left: 2px solid var(--border-hover);
   }
 
-  /*
-   * Step 2 owns the Full CI branch. Its box spans the whole flow so the branch can sit in a
-   * shallow full-width row below the main route; it overlaps the other cards' cells without
-   * covering them, so only its own children take pointer events.
-   */
-  &[data-step='local'] {
-    grid-area: 1 / 1;
-  }
+  &:first-child {
+    border-top: 0;
+    padding-top: 2px;
 
-  &[data-step='pr'] {
-    display: grid;
-    grid-area: 1 / 1 / span 2 / -1;
-    grid-template-columns: subgrid;
-    grid-template-rows: subgrid;
-    pointer-events: none;
-
-    > * {
-      pointer-events: auto;
-    }
-
-    > .stepCard {
-      grid-area: 1 / 2;
+    &::before {
+      top: 24px;
     }
   }
-
-  &[data-step='release'] {
-    grid-area: 1 / 3;
-  }
-}
-
-.stepCard {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding: 10px 12px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-top: 3px solid var(--primary-color);
-  border-radius: 7px;
-  position: relative;
-
-  &[data-kind='full'],
-  &[data-kind='manual'] {
-    background: transparent;
-    border: 1px dashed var(--amber-color);
-  }
-
-  &[data-kind='manual'] {
-    border-color: var(--text-tertiary);
-  }
-}
-
-.stepHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  min-width: 0;
 
   h3 {
-    margin: 0;
-    font-size: 13px;
+    margin: 0 0 4px;
+    font-size: 14px;
     font-weight: 650;
-    line-height: 1.3;
+    line-height: 22px;
   }
 }
 
-.stepNumber {
-  display: inline-grid;
-  flex: none;
+.flowNumber {
+  position: relative;
+  display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  font-size: 11px;
+  width: var(--rail);
+  height: var(--rail);
+  font-size: 12px;
   font-weight: 650;
-  color: var(--primary-contrast);
-  background: var(--primary-color);
+  color: var(--bg-primary);
+  background: var(--text-primary);
   border-radius: 50%;
 
-  [data-kind='full'] & {
-    color: var(--amber-text);
-    background: var(--amber-10);
-  }
-
-  [data-kind='manual'] & {
+  [data-branch] > & {
     color: var(--text-secondary);
-    background: var(--bg-tertiary);
+    background: var(--bg-primary);
+    border: 1px dashed var(--text-secondary);
   }
 }
 
-.stepPill {
-  flex: 0 1 auto;
-  min-width: 0;
-  margin-left: auto;
-  padding: 1px 7px;
-  overflow-wrap: anywhere;
-  font-size: 10px;
-  color: var(--text-secondary);
-  border: 1px dashed currentColor;
-  border-radius: 999px;
-
-  [data-kind='full'] & {
-    color: var(--amber-text);
-  }
-}
-
-.stepTrigger {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--text-secondary);
-}
-
-.stepFacts {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-
-  > div {
-    display: grid;
-    gap: 3px;
-  }
-
-  dt {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text-secondary);
-  }
-
-  dd {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1.4;
-  }
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  &[data-sequence] {
-    align-items: center;
-    gap: 4px 18px;
-  }
-
-  &[data-sequence] > li {
-    position: relative;
-  }
-
-  &[data-sequence] > li + li::before {
-    content: '→';
-    content: '→' / '';
-    position: absolute;
-    left: -14px;
-    color: var(--text-tertiary);
-  }
-}
-
-.chip {
-  min-width: 0;
-  padding: 1px 7px;
+.flowPill,
+.flowState {
+  padding: 0 6px;
   font-size: 11px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-  background: var(--bg-tertiary);
+  font-style: normal;
+  font-weight: 600;
+  color: var(--amber-text);
+  background: var(--amber-10);
   border-radius: 4px;
 }
 
-code.chip {
-  font-family: $font-mono;
+.flowPill {
+  margin-left: 8px;
+  white-space: nowrap;
 }
 
-.branch {
-  position: relative;
-  grid-column: 1 / -1;
-  grid-row: 2;
-  min-width: 0;
-
-  /* Dashed connector up to the middle of step 2; the main arrow stays on the top row. */
-  &::before {
-    content: '';
-    position: absolute;
-    top: calc(var(--branch-gap) * -1);
-    left: 50%;
-    height: var(--branch-gap);
-    border-left: 2px dashed var(--amber-color);
-  }
-}
-
-.branchNote {
-  margin: 4px 0 0;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
-/* Compact horizontal rows for the side branch and the manual aside. */
-.branch,
-.flowAside {
-  .stepCard {
-    display: grid;
-    grid-template-columns: minmax(180px, 0.9fr) minmax(0, 2fr);
-    align-items: start;
-    gap: 6px 18px;
-  }
-
-  .stepHead,
-  .stepTrigger {
-    grid-column: 1;
-  }
-
-  .stepFacts {
-    grid-column: 2;
-    grid-row: 1 / span 3;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
-  }
-
-  .routeDetails,
-  .stepEmpty {
-    grid-column: 1 / -1;
-  }
-}
-
-.flowAside {
-  margin-top: 12px;
-}
-
-.routeDetails {
-  margin-top: auto;
-  font-size: 11px;
-
-  summary {
-    width: fit-content;
-    color: var(--text-secondary);
-    cursor: pointer;
-    border-radius: 4px;
-
-    &:hover {
-      color: var(--primary-color);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--primary-color);
-      outline-offset: 2px;
-    }
-  }
-
-  .flowAside ~ & {
-    margin-top: 10px;
-  }
-}
-
-.routes {
+.flowHead dl {
   display: grid;
-  gap: 6px;
-  margin: 6px 0 0;
+  gap: 4px;
+  margin: 0;
 
-  > div {
-    padding-left: 8px;
-    border-left: 2px solid var(--border-color);
+  div {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
   }
 
   dt {
-    font-weight: 600;
+    color: var(--text-secondary);
   }
 
   dd {
     margin: 0;
-    line-height: 1.45;
-    overflow-wrap: anywhere;
   }
 }
 
-.stepEmpty,
-.flowNote {
-  margin: 0;
+.flowLabel {
+  margin: 0 0 4px;
   font-size: 11px;
-  color: var(--text-tertiary);
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--text-secondary);
 }
 
-.stepEmpty {
-  margin-top: auto;
+.flowRuns {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 0 12px;
+  }
+
+  strong {
+    font-weight: 600;
+  }
+
+  [data-state] {
+    color: var(--text-secondary);
+  }
+
+  [data-warn] > span,
+  .flowPartial {
+    color: var(--amber-text);
+  }
 }
 
-.flowNote {
-  margin-top: 10px;
+.flowPartial,
+.flowSize {
+  display: block;
+}
+
+.flowSize {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.flowStops {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+
+  .flowLabel {
+    margin: 0;
+  }
+
+  strong {
+    font-weight: 600;
+  }
+
+  [data-tone='warn'] {
+    color: var(--amber-text);
+  }
+}
+
+.flowChanged {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--amber-text);
+}
+
+.flowExtras {
+  font-size: 12px;
+
+  ul {
+    display: grid;
+    gap: 6px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 18px;
+  }
+
+  strong {
+    font-weight: 600;
+  }
+
+  span {
+    color: var(--text-secondary);
+  }
+}
+
+.flowExtras summary,
+.flowFold > summary,
+.details > summary {
+  width: fit-content;
+  cursor: pointer;
+  border-radius: 4px;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+}
+
+.flowFold > summary {
+  margin-bottom: 4px;
+  color: var(--text-secondary);
+}
+
+.details > summary {
+  font-size: 14px;
+  font-weight: 650;
+
+  .muted {
+    margin-left: 8px;
+    font-size: 12px;
+    font-weight: 400;
+  }
+}
+
+.detailsBody {
+  display: grid;
+  gap: 22px;
+  margin-top: 14px;
+
+  .toggle {
+    width: fit-content;
+    margin-bottom: 10px;
+  }
 }
 
 .observed {
@@ -856,92 +735,24 @@ code.chip {
   }
 }
 
-.limitsDisclosure {
-  summary {
-    width: fit-content;
-    font-size: 14px;
-    font-weight: 650;
-    cursor: pointer;
-    border-radius: 4px;
+@container (max-width: 800px) {
+  .flowStep {
+    grid-template-columns: var(--rail) minmax(0, 1fr);
 
-    &:focus-visible {
-      outline: 2px solid var(--primary-color);
-      outline-offset: 2px;
-    }
-
-    .muted {
-      font-weight: 400;
+    > :not(.flowNumber) {
+      grid-column: 2;
     }
   }
 
-  .limits {
-    margin-top: 10px;
+  .flowLabel {
+    margin: 0;
   }
 }
 
-@media (max-width: 860px) {
-  .flow {
+@container (max-width: 520px) {
+  .flowRuns li,
+  .flowExtras li {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: 28px;
-  }
-
-  .step {
-    &[data-step] {
-      grid-area: auto;
-    }
-
-    &[data-step='pr'] {
-      display: block;
-
-      /*
-       * Main route rail: runs behind step 2's card, past the indented Full CI branch, to an
-       * arrow above step 3, so release follows step 2 directly rather than through Full CI.
-       */
-      &::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        bottom: -18px;
-        left: 22px;
-        border-left: 2px solid var(--text-tertiary);
-      }
-    }
-
-    &:not(:last-child) > .stepCard::after {
-      display: none;
-    }
-
-    &:not(:last-child)::after {
-      content: '';
-      position: absolute;
-      bottom: -19px;
-      left: 18.5px;
-      width: 9px;
-      height: 9px;
-      border-right: 2px solid var(--text-tertiary);
-      border-bottom: 2px solid var(--text-tertiary);
-      transform: rotate(45deg);
-    }
-  }
-
-  .branch {
-    margin: var(--branch-gap) 0 0 44px;
-
-    &::before {
-      top: 18px;
-      left: -21px;
-      width: 21px;
-      height: 0;
-      border-top: 2px dashed var(--amber-color);
-      border-left: 0;
-    }
-  }
-
-  .branch,
-  .flowAside {
-    .stepCard {
-      display: flex;
-    }
   }
 }
 
