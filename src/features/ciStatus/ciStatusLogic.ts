@@ -77,11 +77,12 @@ export function filterRuns(runs: CiRun[], filter: CiRunFilter) {
 export const defaultRunFilter = (runs: CiRun[]): CiRunFilter =>
   runs.some(isRunFailed) ? 'failed' : runs.some(isRunActive) ? 'active' : 'latest';
 
-/** Repositories whose latest finished `development` run of any workflow failed. */
+/** Repositories whose latest finished run of any workflow on `development` failed. */
 export function developmentHealth(runs: CiRun[]) {
   const latest = new Map<string, CiRun>();
   for (const run of runs) {
-    if (run.event !== 'push' || !(isRunFailed(run) || run.conclusion === 'success')) continue;
+    if (run.event !== 'push' || run.branch !== 'development') continue;
+    if (!isRunFailed(run) && run.conclusion !== 'success') continue;
     const key = `${run.repo}/${run.workflow}`;
     const seen = latest.get(key);
     if (!seen || (run.created ?? 0) > (seen.created ?? 0)) latest.set(key, run);
@@ -92,19 +93,23 @@ export function developmentHealth(runs: CiRun[]) {
 
 export type CiHeadline =
   | { kind: 'failing' | 'tests_off_some'; repos: string[] }
-  | { kind: 'tests_off' | 'passing' | 'unknown' };
+  | { kind: 'tests_off'; total: number }
+  | { kind: 'passing' | 'unknown' };
 
 /**
  * The one thing to know first. Switched-off tests come before a passing branch, because an old
- * pass says nothing about code that nobody tested. An incomplete sample never claims a pass.
+ * pass says nothing about code that nobody tested. `reliable` is false when the data is old or
+ * incomplete: the page then never claims a pass.
  */
-export function ciHeadline(runs: CiRun[], flow?: CiFlow, errors: string[] = []): CiHeadline {
+export function ciHeadline(runs: CiRun[], flow: CiFlow | undefined, reliable: boolean): CiHeadline {
   const off = flow?.testsOff ?? [];
-  if (flow && off.length > 0 && off.length >= flow.testsTotal) return { kind: 'tests_off' };
+  if (flow && flow.testsTotal > 0 && off.length >= flow.testsTotal)
+    return { kind: 'tests_off', total: flow.testsTotal };
   const health = developmentHealth(runs);
   if (health.failing.length) return { kind: 'failing', repos: health.failing };
   if (off.length) return { kind: 'tests_off_some', repos: off };
-  return { kind: health.known && !errors.length ? 'passing' : 'unknown' };
+  const switchesKnown = flow !== undefined && flow.testsTotal > 0 && !flow.testsUnknown.length;
+  return { kind: reliable && switchesKnown && health.known ? 'passing' : 'unknown' };
 }
 
 export type CiRunnerDescription =

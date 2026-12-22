@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { ciStatusApi, type CiSnapshot } from '@/services/api/ciStatus';
 import { apiClient } from '@/services/api/client';
 import { useAuthStore } from '@/stores';
@@ -50,6 +51,7 @@ function CiStatusContainer({ revision }: { revision: number }) {
   }, [active, revision]);
 
   useHeaderRefresh(refresh, active);
+  const compact = useMediaQuery('(max-width: 600px)');
 
   return (
     <CiStatusView
@@ -59,6 +61,7 @@ function CiStatusContainer({ revision }: { revision: number }) {
       onRangeChange={setRange}
       error={error}
       loading={loading}
+      compact={compact}
       // The page shows failures through onError; only the header needs the rejection.
       onRefresh={() => void refresh()?.catch(() => {})}
     />

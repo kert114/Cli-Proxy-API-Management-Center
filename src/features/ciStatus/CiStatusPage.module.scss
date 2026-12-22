@@ -404,6 +404,12 @@
 
 /* ---------- Code flow ---------- */
 
+/* Columns follow the width the sidebar leaves, not the window. */
+.flow,
+.flowExtras {
+  container-type: inline-size;
+}
+
 .flow {
   margin: 0 0 10px;
   padding: 0;
@@ -468,7 +474,7 @@
 }
 
 .flowPill,
-.flowOff {
+.flowState {
   padding: 0 6px;
   font-size: 11px;
   font-style: normal;
@@ -527,13 +533,23 @@
     font-weight: 600;
   }
 
-  [data-off] {
+  [data-state] {
     color: var(--text-secondary);
+  }
+
+  [data-warn] > span,
+  .flowPartial {
+    color: var(--amber-text);
   }
 }
 
+.flowPartial,
 .flowSize {
   display: block;
+}
+
+.flowSize {
+  color: var(--text-primary);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -543,6 +559,10 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
+
+  .flowLabel {
+    margin: 0;
+  }
 
   strong {
     font-weight: 600;
@@ -586,6 +606,7 @@
 }
 
 .flowExtras summary,
+.flowFold > summary,
 .details > summary {
   width: fit-content;
   cursor: pointer;
@@ -595,6 +616,11 @@
     outline: 2px solid var(--primary-color);
     outline-offset: 2px;
   }
+}
+
+.flowFold > summary {
+  margin-bottom: 4px;
+  color: var(--text-secondary);
 }
 
 .details > summary {
@@ -709,7 +735,7 @@
   }
 }
 
-@media (max-width: 860px) {
+@container (max-width: 800px) {
   .flowStep {
     grid-template-columns: var(--rail) minmax(0, 1fr);
 
@@ -720,6 +746,13 @@
 
   .flowLabel {
     margin: 0;
+  }
+}
+
+@container (max-width: 520px) {
+  .flowRuns li,
+  .flowExtras li {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -734,11 +767,6 @@
     :global(.btn) {
       flex: 1;
     }
-  }
-
-  .flowRuns li,
-  .flowExtras li {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .runs li {

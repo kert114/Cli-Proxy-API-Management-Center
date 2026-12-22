@@ -52,6 +52,8 @@ export interface CiRun {
   repo: string;
   workflow: string;
   event?: string;
+  /** Only reported for the integration branch, `development`. */
+  branch?: string;
   kind?: string;
   sha?: string;
   status: string;
@@ -75,21 +77,30 @@ export interface CiRunSize {
   jobs: number;
   cost: Num;
   sample: number;
+  /** Which runs were measured, when that is not obvious from the row. */
+  label?: string;
 }
 
 export interface CiFlowRun {
   scope: string;
   what: string;
-  /** The workflow exists but no longer starts by itself. */
-  off: boolean;
+  /** `off`: it no longer starts by itself. `unknown`: its switch could not be read. */
+  state?: 'off' | 'unknown';
+  /** Repositories in a shared row that are switched off or could not be read. */
+  offIn: string[];
+  unknownIn: string[];
+  /** When this last changed what is deployed. */
+  last?: number;
+  /** Something here does not work the way a reader would expect. */
+  warn: boolean;
   size?: CiRunSize;
 }
 
 export interface CiGate {
   /** Repositories grouped by the checks GitHub requires, biggest group first. */
   groups: { repos: string[]; checks: string[] }[];
-  /** Repositories where a test or lint result is among the required checks. */
-  tests: string[];
+  /** Repositories that require a test or lint result. Null when a check is not recognised. */
+  tests: string[] | null;
 }
 
 export interface CiFlowStep {
@@ -101,13 +112,16 @@ export interface CiFlowStep {
   where: string;
   runs: CiFlowRun[];
   stops?: string;
-  gate?: CiGate;
+  /** Null when the step has merge rules but they could not be read. */
+  gate?: CiGate | null;
 }
 
 export interface CiFlow {
   checked?: string;
-  rulesAt?: number;
+  /** Oldest live reading of switches and merge rules in use. */
+  readAt?: number;
   testsOff: string[];
+  testsUnknown: string[];
   testsTotal: number;
   changed: string[];
   steps: CiFlowStep[];
@@ -149,6 +163,8 @@ const time = (value: unknown) => {
 };
 const texts = (value: unknown) =>
   Array.isArray(value) ? value.flatMap((item) => text(item) ?? []) : [];
+const isTextList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => text(item) !== undefined);
 const records = (value: unknown) => (Array.isArray(value) ? value.filter(isRecord) : []);
 
 const isoDate = (value: unknown) => {
@@ -250,14 +266,25 @@ function parseSize(value: unknown): CiRunSize | undefined {
   const sample = num(value.sample);
   return minutes === null || jobs === null || !sample
     ? undefined
-    : { minutes, jobs, cost: num(value.cost), sample };
+    : { minutes, jobs, cost: num(value.cost), sample, label: text(value.label) };
+}
+
+/** A malformed gate must read as unavailable, never as "nothing is required". */
+function parseGate(value: unknown): CiGate | null {
+  if (!isRecord(value) || !Array.isArray(value.groups) || !value.groups.length) return null;
+  const groups = value.groups.flatMap((group) =>
+    isRecord(group) && isTextList(group.repos) && group.repos.length && isTextList(group.checks)
+      ? [{ repos: group.repos, checks: group.checks }]
+      : []
+  );
+  if (groups.length !== value.groups.length) return null;
+  return { groups, tests: isTextList(value.tests) ? value.tests : null };
 }
 
 function parseStep(item: Record<string, unknown>): CiFlowStep | undefined {
   const name = text(item.name);
   const step = num(item.step);
   if (!name || step === null) return undefined;
-  const gate = isRecord(item.gate) ? item.gate : undefined;
   return {
     step,
     branch: item.kind === 'branch',
@@ -268,17 +295,22 @@ function parseStep(item: Record<string, unknown>): CiFlowStep | undefined {
       const scope = text(run.scope);
       const what = text(run.what);
       return scope && what
-        ? [{ scope, what, off: run.off === true, size: parseSize(run.size) }]
+        ? [
+            {
+              scope,
+              what,
+              state: run.state === 'off' || run.state === 'unknown' ? run.state : undefined,
+              offIn: texts(run.off_in),
+              unknownIn: texts(run.unknown_in),
+              last: time(run.last),
+              warn: run.warn === true,
+              size: parseSize(run.size),
+            },
+          ]
         : [];
     }),
     stops: text(item.stops),
-    gate: gate && {
-      groups: records(gate.groups).map((group) => ({
-        repos: texts(group.repos),
-        checks: texts(group.checks),
-      })),
-      tests: texts(gate.tests),
-    },
+    gate: 'gate' in item ? parseGate(item.gate) : undefined,
   };
 }
 
@@ -292,8 +324,9 @@ function parseFlow(value: unknown): CiFlow | undefined {
   const meta = items.find((item) => item.kind === 'meta') ?? {};
   return {
     checked: isoDate(meta.checked),
-    rulesAt: time(meta.rules_at),
+    readAt: time(meta.read_at),
     testsOff: texts(meta.tests_off),
+    testsUnknown: texts(meta.tests_unknown),
     testsTotal: num(meta.tests_total) ?? 0,
     changed: texts(meta.changed),
     steps,
@@ -314,6 +347,7 @@ function parseRun(value: Record<string, unknown>): CiRun | undefined {
     repo,
     workflow,
     event: text(value.event),
+    branch: text(value.branch),
     kind: text(value.kind),
     sha: sha && /^[0-9a-f]{7,40}$/i.test(sha) ? sha.slice(0, 7).toLowerCase() : undefined,
     status,

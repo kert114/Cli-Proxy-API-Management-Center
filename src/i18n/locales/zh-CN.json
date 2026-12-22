@@ -223,10 +223,10 @@
       "unavailable_detail": "采集器报告了错误且未返回任何运行，失败可能被隐藏。"
     },
     "headline": {
-      "tests_off": "所有仓库的自动测试均已关闭",
+      "tests_off": "全部 {{value}} 个跟踪仓库的 GitHub 自动测试均已关闭",
       "tests_off_some": "以下仓库的自动测试已关闭：{{repos}}",
       "failing": "development 在以下仓库失败：{{repos}}",
-      "passing": "development 通过"
+      "passing": "development 最近完成的检查已通过"
     },
     "stale": "已过期",
     "stale_detail": "数据生成于{{age}}；通常每 10 分钟更新一次。",
@@ -278,21 +278,28 @@
     "no_runners": "此时间窗口没有运行器明细。",
     "flow": {
       "title": "变更如何进入生产环境",
-      "rules_read": "合并规则读取于",
       "when": "时机",
       "where": "位置",
       "runs": "运行内容",
       "stops": "什么能阻止它",
       "off": "已关闭",
       "optional": "可选",
-      "nothing_required": "无",
-      "tests_optional": "不要求测试结果",
+      "nothing_required": "没有必需的检查",
+      "tests_optional": "GitHub 不要求测试结果",
       "tests_required": "以下仓库必须通过测试：{{repos}}",
       "size_hint": "最近 {{value}} 次运行的中位数",
       "size_note": "时间和成本为最近 7 天典型运行的数值，按标价计算。",
-      "extras": "定时或手动运行（{{value}}）",
+      "extras": "定时和手动作业（{{value}}）",
       "changed": "部分细节可能已过时。自 {{date}} 起有变更：{{files}}",
-      "not_reported": "尚未报告代码流程。"
+      "not_reported": "尚未报告代码流程。",
+      "read": "开关和合并规则读取于",
+      "must_pass": "必须通过：{{checks}}",
+      "rules_unavailable": "合并规则不可用",
+      "not_checked": "未检查",
+      "off_in": "已关闭：{{repos}}",
+      "not_checked_in": "未检查：{{repos}}",
+      "last_moved": "上次更新",
+      "small_sample": "样本数 {{value}}"
     },
     "details_title": "成本与机器",
     "details_hint": "按仓库、工作流和运行器",

@@ -39,6 +39,7 @@ export interface CiStatusViewProps {
   onRangeChange: (range: CiRange) => void;
   error?: string;
   loading?: boolean;
+  compact?: boolean;
   onRefresh?: () => void;
 }
 
@@ -156,10 +157,12 @@ function StatusCard({
   now: number;
   error?: string;
 }) {
-  const { t, relative } = useFormatters();
+  const { t, count, relative } = useFormatters();
   const attention = ciAttention(snapshot.runs, snapshot.errors);
-  const headline = ciHeadline(snapshot.runs, snapshot.flow, snapshot.errors);
   const stale = isCiStale(snapshot.generatedAt, now);
+  const reliable = !stale && error === undefined && !snapshot.errors.length;
+  const headline = ciHeadline(snapshot.runs, snapshot.flow, reliable);
+  const sampled = [...new Set(snapshot.runs.map((run) => run.repo))].sort().join(', ');
   const unavailable = attention.tone === 'unavailable';
   const counts =
     attention.failed || attention.active
@@ -182,6 +185,7 @@ function StatusCard({
             {known
               ? t(`ci_status.headline.${headline.kind}`, {
                   repos: 'repos' in headline ? headline.repos.join(', ') : '',
+                  value: 'total' in headline ? count(headline.total) : '',
                 })
               : counts}
           </h2>
@@ -190,6 +194,7 @@ function StatusCard({
             {unavailable
               ? t('ci_status.attention.unavailable_detail')
               : t('ci_status.attention.sample', { count: snapshot.runs.length })}
+            {sampled && ` (${sampled})`}
           </p>
         </div>
       </div>
@@ -227,6 +232,7 @@ export function CiStatusView({
   onRangeChange,
   error,
   loading = false,
+  compact,
   onRefresh,
 }: CiStatusViewProps) {
   const { t, absolute } = useFormatters();
@@ -256,7 +262,7 @@ export function CiStatusView({
       {snapshot ? (
         <>
           <StatusCard snapshot={snapshot} now={now} error={failed ? message : undefined} />
-          <CodeFlow flow={snapshot.flow} now={now} />
+          <CodeFlow flow={snapshot.flow} now={now} compact={compact} />
           <Section title={t('ci_status.runs_title')} hint={t('ci_status.runs_hint')}>
             <RunPanel runs={snapshot.runs} now={now} />
           </Section>

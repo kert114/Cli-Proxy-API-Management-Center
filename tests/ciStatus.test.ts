@@ -53,8 +53,9 @@ const LOCATIONS = [
     where: '',
     when: '',
     checked: '2026-12-15',
-    rules_at: '2026-12-15T09:58:00Z',
+    read_at: '2026-12-15T09:58:00Z',
     tests_off: [],
+    tests_unknown: [],
     tests_total: 2,
     changed: [],
   },
@@ -70,7 +71,7 @@ const LOCATIONS = [
         what: 'Unit tests.',
         size: { minutes: 6.4, jobs: 19, cost: 0.09, sample: 30 },
       },
-      { scope: 'Sample web', what: 'Lint.', off: true },
+      { scope: 'Sample web', what: 'Lint.', state: 'off' },
     ],
     gate: {
       groups: [
@@ -133,6 +134,7 @@ const fixture = {
       repo: 'sample-api',
       workflow: 'CI',
       event: 'push',
+      branch: 'development',
       kind: 'branch',
       sha: '0123456789abcdef0123456789abcdef01234567',
       status: 'completed',
@@ -199,14 +201,9 @@ describe('CI snapshot parsing', () => {
       [1, true],
       [2, false],
     ]);
-    expect(parsed.flow?.steps[0].runs).toEqual([
-      {
-        scope: 'Sample API',
-        what: 'Unit tests.',
-        off: false,
-        size: { minutes: 6.4, jobs: 19, cost: 0.09, sample: 30 },
-      },
-      { scope: 'Sample web', what: 'Lint.', off: true, size: undefined },
+    expect(parsed.flow?.steps[0].runs).toMatchObject([
+      { scope: 'Sample API', state: undefined, size: { minutes: 6.4, jobs: 19, sample: 30 } },
+      { scope: 'Sample web', state: 'off', offIn: [], unknownIn: [], warn: false },
     ]);
     expect(parsed.flow?.extras).toEqual([
       { name: 'Weekly scan', when: 'Mondays', where: 'GitHub Actions' },
@@ -755,10 +752,10 @@ describe('CI code flow view', () => {
     for (const text of ['Every push', 'GitHub Actions', 'Unit tests.', '6 min', '19 jobs', '$0.09'])
       expect(step).toContain(text);
     expect(step).toContain('Middle of 30 recent runs');
-    expect(step).toMatch(/data-off="true".*Off.*Lint\./);
-    expect(step).toContain('<strong>Secret scan</strong>');
-    expect(step).toContain('sample-lab: Nothing');
-    expect(step).toContain('Test results are not required');
+    expect(step).toMatch(/data-state="off".*Off.*Lint\./);
+    expect(step).toContain('<strong>Must pass: Secret scan</strong>');
+    expect(step).toContain('sample-lab: No required checks');
+    expect(step).toContain('GitHub does not require test results');
     const production = markup.slice(markup.indexOf('Production'));
     expect(production).toContain('Tests must pass in sample-api');
     expect(markup).toMatch(/data-branch="true".*Full label.*Optional/);
@@ -787,9 +784,10 @@ describe('CI code flow view', () => {
     const failed = [...passed, push('sample-api', 'failure', '2026-12-15T09:30:00Z')];
     const parse = (runs: unknown[], meta = {}) =>
       parseCiSnapshot({ ...fixture, runs, locations: withMeta(meta) });
-    const headline = (value: ReturnType<typeof parse>) => ciHeadline(value.runs, value.flow);
+    const headline = (value: ReturnType<typeof parse>, reliable = true) =>
+      ciHeadline(value.runs, value.flow, reliable);
     const allOff = { tests_off: ['sample-api', 'sample-web'] };
-    expect(headline(parse(failed, allOff))).toEqual({ kind: 'tests_off' });
+    expect(headline(parse(failed, allOff))).toEqual({ kind: 'tests_off', total: 2 });
     expect(headline(parse(failed, { tests_off: ['sample-web'] }))).toEqual({
       kind: 'failing',
       repos: ['sample-api'],
@@ -800,14 +798,96 @@ describe('CI code flow view', () => {
     });
     expect(headline(parse(passed))).toEqual({ kind: 'passing' });
     expect(headline(parse([]))).toEqual({ kind: 'unknown' });
+    // Nothing old, incomplete, unread or from another branch may claim a pass.
+    expect(headline(parse(passed), false)).toEqual({ kind: 'unknown' });
+    expect(headline(parse(passed, { tests_unknown: ['sample-web'] }))).toEqual({ kind: 'unknown' });
+    expect(headline(parse(passed, { tests_total: 0 }))).toEqual({ kind: 'unknown' });
+    expect(ciHeadline(parse(passed).runs, undefined, true)).toEqual({ kind: 'unknown' });
+    const elsewhere = [{ ...failed[1], branch: null }];
+    expect(headline(parse([...passed, ...elsewhere]))).toEqual({ kind: 'passing' });
     // A cancelled or running newer push does not hide the last real result.
     const cancelled = push('sample-api', 'cancelled', '2026-12-15T09:45:00Z');
     expect(developmentHealth(parse([...failed, cancelled]).runs).failing).toEqual(['sample-api']);
 
     await i18n.changeLanguage('en');
     expect(render({ locations: withMeta(allOff) })).toContain(
-      'Automatic tests are off in every repo'
+      'Automatic GitHub tests are off in all 2 tracked repos'
     );
+  });
+
+  test('never claims a pass from stale, failed or incomplete data', async () => {
+    await i18n.changeLanguage('en');
+    const pass = 'Latest finished development checks passed';
+    const passed = { ...fixture, runs: [fixture.runs[0]] };
+    const view = (extra: Record<string, unknown>, props = {}) =>
+      renderToStaticMarkup(
+        createElement(CiStatusView, {
+          snapshot: parseCiSnapshot({ ...passed, ...extra }),
+          now: NOW,
+          range: '24h',
+          onRangeChange: () => {},
+          ...props,
+        })
+      );
+    expect(view({})).toContain(pass);
+    expect(view({})).toContain('Based on 1 sampled run (sample-api)');
+    expect(view({}, { now: NOW + CI_STALE_MS })).not.toContain(pass);
+    expect(view({}, { error: 'offline' })).not.toContain(pass);
+    expect(view({ errors: ['GitHub rate limited'] })).not.toContain(pass);
+  });
+
+  test('says unavailable when merge rules are missing or malformed', async () => {
+    await i18n.changeLanguage('en');
+    const withGate = (gate: unknown) =>
+      render({ locations: [LOCATIONS[0], { ...LOCATIONS[1], gate }] });
+    const broken = [
+      null,
+      'x',
+      {},
+      { groups: [] },
+      { groups: [{ repos: ['sample-api'], checks: 'Secret scan' }], tests: [] },
+      { groups: [{ repos: ['sample-api'], checks: [1] }], tests: [] },
+    ];
+    for (const gate of broken) {
+      const markup = withGate(gate);
+      expect(markup).toContain('Merge rules unavailable');
+      expect(markup).not.toContain('No required checks');
+    }
+    const unclear = withGate({ groups: [{ repos: ['sample-api'], checks: ['X'] }], tests: null });
+    expect(unclear).toContain('Must pass: X');
+    expect(unclear).not.toContain('GitHub does not require test results');
+  });
+
+  test('marks unread, partly off, surprising and thinly measured rows', async () => {
+    await i18n.changeLanguage('en');
+    const size = { minutes: 4, jobs: 16, cost: 0.1, sample: 2, label: 'Past runs' };
+    const runs = [
+      { scope: 'A', what: 'One.', state: 'unknown' },
+      { scope: 'B', what: 'Two.', off_in: ['sample-web'], unknown_in: ['sample-lab'] },
+      { scope: 'C', what: 'Three.', last: '2026-12-15T09:05:00Z', warn: true, size },
+    ];
+    const locations = [LOCATIONS[0], { ...LOCATIONS[1], runs }];
+    const markup = render({ locations });
+    expect(markup).toMatch(/data-state="unknown".*Not checked.*One\./);
+    expect(markup).toContain('Off in sample-web');
+    expect(markup).toContain('Not checked in sample-lab');
+    expect(markup).toMatch(/data-warn="true".*Three\..*Last moved.*1 hour ago/);
+    expect(markup).toContain('Past runs: 4 min · 16 jobs · $0.10 · sample of 2');
+  });
+
+  test('folds what runs on phones, but not where something is off', async () => {
+    await i18n.changeLanguage('en');
+    const markup = renderToStaticMarkup(
+      createElement(CiStatusView, {
+        snapshot: snapshot(),
+        now: NOW,
+        range: '24h',
+        onRangeChange: () => {},
+        compact: true,
+      })
+    );
+    expect(markup).toMatch(/<details[^>]*open=""[^>]*><summary>What runs \(2\)/);
+    expect(markup).toMatch(/<details(?![^>]*open)[^>]*><summary>What runs \(1\)/);
   });
 
   test('keeps collector errors visible above the flow', async () => {
@@ -909,7 +989,7 @@ describe('CI observed activity at narrow widths', () => {
     const scss = readFileSync('src/features/ciStatus/CiStatusPage.module.scss', 'utf8');
     const activity = scss.slice(
       scss.indexOf('.activity {'),
-      scss.indexOf('@media (max-width: 860px)')
+      scss.indexOf('@container (max-width: 800px)')
     );
     expect(activity).not.toMatch(/td \{[^}]*white-space: nowrap/);
     expect(activity).toMatch(/\.delta \{[^}]*white-space: normal/);
