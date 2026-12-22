@@ -97,8 +97,8 @@ export interface CiFlowRun {
 }
 
 export interface CiGate {
-  /** Repositories grouped by the checks GitHub requires, biggest group first. */
-  groups: { repos: string[]; checks: string[] }[];
+  /** Repositories grouped by what GitHub requires, biggest group first. Null: nothing. */
+  groups: { repos: string[]; rule: string | null }[];
   /** Repositories that require a test or lint result. Null when a check is not recognised. */
   tests: string[] | null;
 }
@@ -120,10 +120,11 @@ export interface CiFlow {
   checked?: string;
   /** Oldest live reading of switches and merge rules in use. */
   readAt?: number;
-  testsOff: string[];
-  testsUnknown: string[];
-  testsTotal: number;
+  /** Repositories whose test suite does not start on pull requests. Missing when unusable. */
+  tests?: { off: string[]; unknown: string[]; total: number };
   changed: string[];
+  /** Workflow files behind this text that could not be read. */
+  unread: string[];
   steps: CiFlowStep[];
   extras: { name: string; when: string; where: string }[];
 }
@@ -273,8 +274,11 @@ function parseSize(value: unknown): CiRunSize | undefined {
 function parseGate(value: unknown): CiGate | null {
   if (!isRecord(value) || !Array.isArray(value.groups) || !value.groups.length) return null;
   const groups = value.groups.flatMap((group) =>
-    isRecord(group) && isTextList(group.repos) && group.repos.length && isTextList(group.checks)
-      ? [{ repos: group.repos, checks: group.checks }]
+    isRecord(group) &&
+    isTextList(group.repos) &&
+    group.repos.length &&
+    (group.rule === null || text(group.rule))
+      ? [{ repos: group.repos, rule: text(group.rule) ?? null }]
       : []
   );
   if (groups.length !== value.groups.length) return null;
@@ -314,6 +318,16 @@ function parseStep(item: Record<string, unknown>): CiFlowStep | undefined {
   };
 }
 
+/** Lists that overlap, repeat or exceed the total would support a false claim, so drop them. */
+function parseTests(meta: Record<string, unknown>): CiFlow['tests'] {
+  const { tests_off: off, tests_unknown: unknown, tests_total: total } = meta;
+  if (!isTextList(off) || !isTextList(unknown) || !Number.isSafeInteger(total)) return undefined;
+  const names = [...off, ...unknown];
+  return new Set(names).size === names.length && Number(total) >= Math.max(names.length, 1)
+    ? { off, unknown, total: Number(total) }
+    : undefined;
+}
+
 /** The backend passes `locations` through unchanged, so the code flow travels in it. */
 function parseFlow(value: unknown): CiFlow | undefined {
   const items = records(value);
@@ -325,10 +339,9 @@ function parseFlow(value: unknown): CiFlow | undefined {
   return {
     checked: isoDate(meta.checked),
     readAt: time(meta.read_at),
-    testsOff: texts(meta.tests_off),
-    testsUnknown: texts(meta.tests_unknown),
-    testsTotal: num(meta.tests_total) ?? 0,
+    tests: parseTests(meta),
     changed: texts(meta.changed),
+    unread: texts(meta.unread),
     steps,
     extras: items.flatMap((item) => {
       const name = item.kind === 'extra' ? text(item.name) : undefined;

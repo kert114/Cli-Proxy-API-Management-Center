@@ -29,7 +29,8 @@ const HEADLINE_TONES: Record<Exclude<CiHeadline['kind'], 'unknown'>, string> = {
   failing: 'failed',
   tests_off: 'active',
   tests_off_some: 'active',
-  passing: 'clear',
+  // A sampled pass is history, not proof about the newest commit, so it is not green.
+  passing: 'partial',
 };
 
 export interface CiStatusViewProps {
@@ -161,7 +162,10 @@ function StatusCard({
   const attention = ciAttention(snapshot.runs, snapshot.errors);
   const stale = isCiStale(snapshot.generatedAt, now);
   const reliable = !stale && error === undefined && !snapshot.errors.length;
-  const headline = ciHeadline(snapshot.runs, snapshot.flow, reliable);
+  // Switches can be older than the snapshot when only their own refresh failed.
+  const { flow } = snapshot;
+  const current = flow?.readAt !== undefined && !isCiStale(flow.readAt, snapshot.generatedAt);
+  const headline = ciHeadline(snapshot.runs, current ? flow : undefined, reliable);
   const sampled = [...new Set(snapshot.runs.map((run) => run.repo))].sort().join(', ');
   const unavailable = attention.tone === 'unavailable';
   const counts =

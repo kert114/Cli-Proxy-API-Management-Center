@@ -223,10 +223,10 @@
       "unavailable_detail": "收集器回報了錯誤且未傳回任何執行，失敗可能被隱藏。"
     },
     "headline": {
-      "tests_off": "全部 {{value}} 個追蹤儲存庫的 GitHub 自動測試均已關閉",
-      "tests_off_some": "以下儲存庫的自動測試已關閉：{{repos}}",
+      "tests_off": "全部 {{value}} 個追蹤儲存庫中 development PR 的主測試套件均已關閉",
+      "tests_off_some": "以下儲存庫中 development PR 的主測試套件已關閉：{{repos}}",
       "failing": "development 在以下儲存庫失敗：{{repos}}",
-      "passing": "development 最近完成的檢查已通過"
+      "passing": "抽樣中最近的 development 檢查已通過"
     },
     "stale": "已過期",
     "stale_detail": "資料產生於{{age}}；通常每 10 分鐘更新一次。",
@@ -287,19 +287,18 @@
       "nothing_required": "沒有必要的檢查",
       "tests_optional": "GitHub 不要求測試結果",
       "tests_required": "以下儲存庫必須通過測試：{{repos}}",
-      "size_hint": "最近 {{value}} 次執行的中位數",
       "size_note": "時間和成本為最近 7 天典型執行的數值，依定價計算。",
-      "extras": "定時和手動作業（{{value}}）",
+      "extras": "其他自動和手動作業（{{value}}）",
       "changed": "部分細節可能已過時。自 {{date}} 起有變更：{{files}}",
       "not_reported": "尚未回報程式碼流程。",
       "read": "開關和合併規則讀取於",
-      "must_pass": "必須通過：{{checks}}",
       "rules_unavailable": "合併規則無法取得",
       "not_checked": "未檢查",
       "off_in": "已關閉：{{repos}}",
       "not_checked_in": "未檢查：{{repos}}",
-      "last_moved": "上次更新",
-      "small_sample": "樣本數 {{value}}"
+      "last_moved": "上次部署開始於",
+      "unread": "部分細節未確認。無法讀取的工作流程檔案數：{{value}}",
+      "sample": "樣本數 {{value}}"
     },
     "details_title": "成本與機器",
     "details_hint": "依儲存庫、工作流程和執行器",

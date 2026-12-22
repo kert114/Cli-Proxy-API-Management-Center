@@ -224,10 +224,10 @@
       "unavailable_detail": "The collector reported errors and returned no runs, so failures may be hidden."
     },
     "headline": {
-      "tests_off": "Automatic GitHub tests are off in all {{value}} tracked repos",
-      "tests_off_some": "Automatic tests are off in {{repos}}",
+      "tests_off": "Main test suites are off for development PRs in all {{value}} tracked repos",
+      "tests_off_some": "Main test suites are off for development PRs in {{repos}}",
       "failing": "Development is failing in {{repos}}",
-      "passing": "Latest finished development checks passed"
+      "passing": "Latest sampled development checks passed"
     },
     "stale": "Stale",
     "stale_detail": "Data was generated {{age}}; it normally updates every 10 minutes.",
@@ -288,19 +288,18 @@
       "nothing_required": "No required checks",
       "tests_optional": "GitHub does not require test results",
       "tests_required": "Tests must pass in {{repos}}",
-      "size_hint": "Middle of {{value}} recent runs",
       "size_note": "Times and costs are for a typical run in the last 7 days, at list price.",
-      "extras": "Scheduled and manual jobs ({{value}})",
+      "extras": "Other automated and manual jobs ({{value}})",
       "changed": "Some details may be out of date. Changed since {{date}}: {{files}}",
       "not_reported": "The code flow is not reported yet.",
       "read": "Switches and merge rules read",
-      "must_pass": "Must pass: {{checks}}",
       "rules_unavailable": "Merge rules unavailable",
       "not_checked": "Not checked",
       "off_in": "Off in {{repos}}",
       "not_checked_in": "Not checked in {{repos}}",
-      "last_moved": "Last moved",
-      "small_sample": "sample of {{value}}"
+      "last_moved": "Last deploy started",
+      "unread": "Some details are unconfirmed. Workflow files that could not be read: {{value}}",
+      "sample": "sample of {{value}}"
     },
     "details_title": "Costs and machines",
     "details_hint": "By repository, workflow and runner",

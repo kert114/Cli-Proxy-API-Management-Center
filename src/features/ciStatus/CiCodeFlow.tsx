@@ -3,9 +3,6 @@ import { Section, Time } from './CiStatusParts';
 import { useFormatters } from './useCiFormatters';
 import styles from './CiStatusPage.module.scss';
 
-/** Below this a middle value is weak enough to say so on the page. */
-const SMALL_SAMPLE = 5;
-
 function RunLine({ run, now }: { run: CiFlowRun; now: number }) {
   const { t, money, count, minutes } = useFormatters();
   const { size } = run;
@@ -35,16 +32,15 @@ function RunLine({ run, now }: { run: CiFlowRun; now: number }) {
           </span>
         )}
         {size && (
-          <span
-            className={styles.flowSize}
-            title={t('ci_status.flow.size_hint', { value: count(size.sample) })}
-          >
+          <span className={styles.flowSize}>
             {size.label && `${size.label}: `}
             {minutes(size.minutes)} ·{' '}
             {t('ci_status.jobs_count', { value: count(Math.round(size.jobs)) })} ·{' '}
             {money(size.cost)}
-            {size.sample < SMALL_SAMPLE &&
-              ` · ${t('ci_status.flow.small_sample', { value: count(size.sample) })}`}
+            <span className={styles.muted}>
+              {' · '}
+              {t('ci_status.flow.sample', { value: count(size.sample) })}
+            </span>
           </span>
         )}
       </span>
@@ -56,16 +52,13 @@ function Gate({ gate }: { gate: CiGate | null }) {
   const { t } = useFormatters();
   if (!gate) return <span data-tone="warn">{t('ci_status.flow.rules_unavailable')}</span>;
   const [main, ...others] = gate.groups;
-  const checks = (names: string[]) =>
-    names.length
-      ? t('ci_status.flow.must_pass', { checks: names.join(', ') })
-      : t('ci_status.flow.nothing_required');
+  const rule = (value: string | null) => value ?? t('ci_status.flow.nothing_required');
   return (
     <>
-      <strong>{checks(main.checks)}</strong>
+      <strong>{rule(main.rule)}</strong>
       {others.map((group) => (
         <span key={group.repos.join()}>
-          {group.repos.join(', ')}: {checks(group.checks)}
+          {group.repos.join(', ')}: {rule(group.rule)}
         </span>
       ))}
       {gate.tests && (
@@ -175,6 +168,11 @@ export function CodeFlow({
             files: flow.changed.join(', '),
             date: flow.checked ?? '',
           })}
+        </p>
+      )}
+      {flow.unread.length > 0 && (
+        <p className={styles.flowChanged}>
+          {t('ci_status.flow.unread', { value: count(flow.unread.length) })}
         </p>
       )}
       <ol className={styles.flow}>

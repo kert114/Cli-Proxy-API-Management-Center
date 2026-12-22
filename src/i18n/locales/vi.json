@@ -224,10 +224,10 @@
       "unavailable_detail": "Bộ thu thập báo lỗi và không trả về lượt chạy nào, nên lỗi có thể bị ẩn."
     },
     "headline": {
-      "tests_off": "Kiểm thử GitHub tự động đang tắt ở cả {{value}} kho mã được theo dõi",
-      "tests_off_some": "Kiểm thử tự động đang tắt ở {{repos}}",
+      "tests_off": "Bộ kiểm thử chính cho PR vào development đang tắt ở cả {{value}} kho mã được theo dõi",
+      "tests_off_some": "Bộ kiểm thử chính cho PR vào development đang tắt ở {{repos}}",
       "failing": "Nhánh development đang lỗi ở {{repos}}",
-      "passing": "Các lượt kiểm tra development hoàn tất gần nhất đã đạt"
+      "passing": "Các lượt kiểm tra development gần nhất trong mẫu đã đạt"
     },
     "stale": "Đã cũ",
     "stale_detail": "Dữ liệu được tạo {{age}}; thường cập nhật mỗi 10 phút.",
@@ -288,19 +288,18 @@
       "nothing_required": "Không có kiểm tra bắt buộc",
       "tests_optional": "GitHub không yêu cầu kết quả kiểm thử",
       "tests_required": "Kiểm thử phải đạt ở {{repos}}",
-      "size_hint": "Trung vị của {{value}} lượt chạy gần đây",
       "size_note": "Thời gian và chi phí là của một lượt chạy điển hình trong 7 ngày qua, theo giá niêm yết.",
-      "extras": "Tác vụ theo lịch và thủ công ({{value}})",
+      "extras": "Các tác vụ tự động và thủ công khác ({{value}})",
       "changed": "Một số chi tiết có thể đã cũ. Thay đổi kể từ {{date}}: {{files}}",
       "not_reported": "Chưa có báo cáo về luồng mã.",
       "read": "Đọc công tắc và quy tắc hợp nhất",
-      "must_pass": "Phải đạt: {{checks}}",
       "rules_unavailable": "Không đọc được quy tắc hợp nhất",
       "not_checked": "Chưa kiểm tra",
       "off_in": "Đã tắt ở {{repos}}",
       "not_checked_in": "Chưa kiểm tra ở {{repos}}",
-      "last_moved": "Cập nhật lần cuối",
-      "small_sample": "mẫu {{value}}"
+      "last_moved": "Lần triển khai gần nhất bắt đầu",
+      "unread": "Một số chi tiết chưa được xác nhận. Số tệp quy trình không đọc được: {{value}}",
+      "sample": "mẫu {{value}}"
     },
     "details_title": "Chi phí và máy",
     "details_hint": "Theo kho mã, quy trình và runner",

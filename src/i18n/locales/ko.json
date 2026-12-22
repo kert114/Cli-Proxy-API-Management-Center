@@ -224,10 +224,10 @@
       "unavailable_detail": "수집기가 오류를 보고하고 실행을 반환하지 않아 실패가 숨겨졌을 수 있습니다."
     },
     "headline": {
-      "tests_off": "추적 중인 저장소 {{value}}개 모두에서 GitHub 자동 테스트가 꺼져 있습니다",
-      "tests_off_some": "자동 테스트가 꺼진 저장소: {{repos}}",
+      "tests_off": "추적 중인 저장소 {{value}}개 모두에서 development PR의 기본 테스트가 꺼져 있습니다",
+      "tests_off_some": "development PR의 기본 테스트가 꺼진 저장소: {{repos}}",
       "failing": "development 실패 저장소: {{repos}}",
-      "passing": "최근 완료된 development 검사가 통과했습니다"
+      "passing": "표본의 최근 development 검사가 통과했습니다"
     },
     "stale": "오래됨",
     "stale_detail": "데이터가 {{age}} 생성되었습니다. 보통 10분마다 갱신됩니다.",
@@ -288,19 +288,18 @@
       "nothing_required": "필수 검사 없음",
       "tests_optional": "GitHub에서 테스트 결과를 요구하지 않습니다",
       "tests_required": "테스트를 통과해야 하는 저장소: {{repos}}",
-      "size_hint": "최근 실행 {{value}}회의 중앙값",
       "size_note": "시간과 비용은 최근 7일간 일반적인 실행 기준이며 정가로 계산했습니다.",
-      "extras": "예약 및 수동 작업 ({{value}})",
+      "extras": "기타 자동 및 수동 작업 ({{value}})",
       "changed": "일부 내용이 오래되었을 수 있습니다. {{date}} 이후 변경: {{files}}",
       "not_reported": "코드 흐름이 아직 보고되지 않았습니다.",
       "read": "스위치 및 병합 규칙 확인",
-      "must_pass": "통과 필수: {{checks}}",
       "rules_unavailable": "병합 규칙을 확인할 수 없음",
       "not_checked": "확인 안 됨",
       "off_in": "꺼진 저장소: {{repos}}",
       "not_checked_in": "확인 안 된 저장소: {{repos}}",
-      "last_moved": "마지막 업데이트",
-      "small_sample": "표본 {{value}}"
+      "last_moved": "마지막 배포 시작",
+      "unread": "일부 내용이 확인되지 않았습니다. 읽지 못한 워크플로 파일 수: {{value}}",
+      "sample": "표본 {{value}}"
     },
     "details_title": "비용 및 머신",
     "details_hint": "저장소, 워크플로, 러너별",

@@ -45,7 +45,7 @@ const window = (
   daily: [{ date: '2026-12-15', cost: 12.5 }],
   ...extra,
 });
-const SCAN = ['Secret scan'];
+const SCAN = 'The PR must pass the secret scan.';
 const LOCATIONS = [
   {
     kind: 'meta',
@@ -58,6 +58,7 @@ const LOCATIONS = [
     tests_unknown: [],
     tests_total: 2,
     changed: [],
+    unread: [],
   },
   {
     kind: 'step',
@@ -75,8 +76,8 @@ const LOCATIONS = [
     ],
     gate: {
       groups: [
-        { repos: ['sample-api', 'sample-web'], checks: SCAN },
-        { repos: ['sample-lab'], checks: [] },
+        { repos: ['sample-api', 'sample-web'], rule: SCAN },
+        { repos: ['sample-lab'], rule: null },
       ],
       tests: [],
     },
@@ -97,7 +98,7 @@ const LOCATIONS = [
     when: 'On merge to main',
     where: 'Cloud Build',
     runs: [{ scope: 'Deploy', what: 'Builds main.' }],
-    gate: { groups: [{ repos: ['sample-api'], checks: SCAN }], tests: ['sample-api'] },
+    gate: { groups: [{ repos: ['sample-api'], rule: SCAN }], tests: ['sample-api'] },
   },
   { kind: 'extra', name: 'Weekly scan', when: 'Mondays', where: 'GitHub Actions' },
 ];
@@ -195,7 +196,10 @@ describe('CI snapshot parsing', () => {
     });
     expect(parsed.runs[1].repo).toBe('sample-web');
     expect(parsed.local[1]).toEqual({ host: 'workstation', jobs: 3, seconds: 120, failed: null });
-    expect(parsed.flow).toMatchObject({ checked: '2026-12-15', testsOff: [], testsTotal: 2 });
+    expect(parsed.flow).toMatchObject({
+      checked: '2026-12-15',
+      tests: { off: [], unknown: [], total: 2 },
+    });
     expect(parsed.flow?.steps.map(({ step, branch }) => [step, branch])).toEqual([
       [1, false],
       [1, true],
@@ -751,9 +755,9 @@ describe('CI code flow view', () => {
     const step = markup.slice(markup.indexOf('Pull request'), markup.indexOf('Full label'));
     for (const text of ['Every push', 'GitHub Actions', 'Unit tests.', '6 min', '19 jobs', '$0.09'])
       expect(step).toContain(text);
-    expect(step).toContain('Middle of 30 recent runs');
+    expect(step).toContain('sample of 30');
     expect(step).toMatch(/data-state="off".*Off.*Lint\./);
-    expect(step).toContain('<strong>Must pass: Secret scan</strong>');
+    expect(step).toContain('<strong>The PR must pass the secret scan.</strong>');
     expect(step).toContain('sample-lab: No required checks');
     expect(step).toContain('GitHub does not require test results');
     const production = markup.slice(markup.indexOf('Production'));
@@ -766,6 +770,13 @@ describe('CI code flow view', () => {
     expect(render()).not.toContain('may be out of date');
     const markup = render({ locations: withMeta({ changed: ['sample-api/ci.yml'] }) });
     expect(markup).toContain('Changed since 2026-12-15: sample-api/ci.yml');
+  });
+
+  test('counts workflow files it could not read', async () => {
+    await i18n.changeLanguage('en');
+    expect(render()).not.toContain('could not be read');
+    const markup = render({ locations: withMeta({ unread: ['sample-api/ci.yml'] }) });
+    expect(markup).toContain('Workflow files that could not be read: 1');
   });
 
   test('says when the collector sent no code flow', async () => {
@@ -801,23 +812,32 @@ describe('CI code flow view', () => {
     // Nothing old, incomplete, unread or from another branch may claim a pass.
     expect(headline(parse(passed), false)).toEqual({ kind: 'unknown' });
     expect(headline(parse(passed, { tests_unknown: ['sample-web'] }))).toEqual({ kind: 'unknown' });
-    expect(headline(parse(passed, { tests_total: 0 }))).toEqual({ kind: 'unknown' });
+    for (const broken of [
+      { tests_total: 0 },
+      { tests_total: 11, tests_off: undefined, tests_unknown: undefined },
+      { tests_off: ['sample-web', 'sample-web'] },
+      { tests_off: ['sample-web'], tests_unknown: ['sample-web'] },
+      { unread: ['sample-web/ci.yml'] },
+    ]) {
+      expect(headline(parse(passed, broken))).toEqual({ kind: 'unknown' });
+    }
     expect(ciHeadline(parse(passed).runs, undefined, true)).toEqual({ kind: 'unknown' });
     const elsewhere = [{ ...failed[1], branch: null }];
     expect(headline(parse([...passed, ...elsewhere]))).toEqual({ kind: 'passing' });
     // A cancelled or running newer push does not hide the last real result.
     const cancelled = push('sample-api', 'cancelled', '2026-12-15T09:45:00Z');
     expect(developmentHealth(parse([...failed, cancelled]).runs).failing).toEqual(['sample-api']);
+    expect(headline(parse([...passed, cancelled]))).toEqual({ kind: 'unknown' });
 
     await i18n.changeLanguage('en');
     expect(render({ locations: withMeta(allOff) })).toContain(
-      'Automatic GitHub tests are off in all 2 tracked repos'
+      'Main test suites are off for development PRs in all 2 tracked repos'
     );
   });
 
   test('never claims a pass from stale, failed or incomplete data', async () => {
     await i18n.changeLanguage('en');
-    const pass = 'Latest finished development checks passed';
+    const pass = 'Latest sampled development checks passed';
     const passed = { ...fixture, runs: [fixture.runs[0]] };
     const view = (extra: Record<string, unknown>, props = {}) =>
       renderToStaticMarkup(
@@ -834,6 +854,9 @@ describe('CI code flow view', () => {
     expect(view({}, { now: NOW + CI_STALE_MS })).not.toContain(pass);
     expect(view({}, { error: 'offline' })).not.toContain(pass);
     expect(view({ errors: ['GitHub rate limited'] })).not.toContain(pass);
+    const old = { read_at: '2026-12-15T09:00:00Z' };
+    expect(view({ locations: withMeta(old) })).not.toContain(pass);
+    expect(view({ locations: withMeta({ read_at: null }) })).not.toContain(pass);
   });
 
   test('says unavailable when merge rules are missing or malformed', async () => {
@@ -845,16 +868,19 @@ describe('CI code flow view', () => {
       'x',
       {},
       { groups: [] },
-      { groups: [{ repos: ['sample-api'], checks: 'Secret scan' }], tests: [] },
-      { groups: [{ repos: ['sample-api'], checks: [1] }], tests: [] },
+      { groups: [{ repos: ['sample-api'] }], tests: [] },
+      { groups: [{ repos: ['sample-api'], rule: '' }], tests: [] },
     ];
     for (const gate of broken) {
       const markup = withGate(gate);
       expect(markup).toContain('Merge rules unavailable');
       expect(markup).not.toContain('No required checks');
     }
-    const unclear = withGate({ groups: [{ repos: ['sample-api'], checks: ['X'] }], tests: null });
-    expect(unclear).toContain('Must pass: X');
+    const unclear = withGate({
+      groups: [{ repos: ['sample-api'], rule: 'The PR must pass X.' }],
+      tests: null,
+    });
+    expect(unclear).toContain('The PR must pass X.');
     expect(unclear).not.toContain('GitHub does not require test results');
   });
 
@@ -871,8 +897,8 @@ describe('CI code flow view', () => {
     expect(markup).toMatch(/data-state="unknown".*Not checked.*One\./);
     expect(markup).toContain('Off in sample-web');
     expect(markup).toContain('Not checked in sample-lab');
-    expect(markup).toMatch(/data-warn="true".*Three\..*Last moved.*1 hour ago/);
-    expect(markup).toContain('Past runs: 4 min · 16 jobs · $0.10 · sample of 2');
+    expect(markup).toMatch(/data-warn="true".*Three\..*Last deploy started.*1 hour ago/);
+    expect(markup).toMatch(/Past runs: 4 min · 16 jobs · \$0\.10.*sample of 2/);
   });
 
   test('folds what runs on phones, but not where something is off', async () => {

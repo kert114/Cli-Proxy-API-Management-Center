@@ -77,18 +77,27 @@ export function filterRuns(runs: CiRun[], filter: CiRunFilter) {
 export const defaultRunFilter = (runs: CiRun[]): CiRunFilter =>
   runs.some(isRunFailed) ? 'failed' : runs.some(isRunActive) ? 'active' : 'latest';
 
-/** Repositories whose latest finished run of any workflow on `development` failed. */
+/**
+ * Repositories whose last pass or failure of any workflow on `development` was a failure.
+ * `passed` also needs every newest finished run to be a success: a newer cancelled or skipped
+ * run means the latest code has no result.
+ */
 export function developmentHealth(runs: CiRun[]) {
-  const latest = new Map<string, CiRun>();
+  const finished = new Map<string, CiRun[]>();
   for (const run of runs) {
-    if (run.event !== 'push' || run.branch !== 'development') continue;
-    if (!isRunFailed(run) && run.conclusion !== 'success') continue;
+    if (run.event !== 'push' || run.branch !== 'development' || isRunActive(run)) continue;
     const key = `${run.repo}/${run.workflow}`;
-    const seen = latest.get(key);
-    if (!seen || (run.created ?? 0) > (seen.created ?? 0)) latest.set(key, run);
+    finished.set(key, [...(finished.get(key) ?? []), run]);
   }
-  const failing = [...latest.values()].filter(isRunFailed).map((run) => run.repo);
-  return { known: latest.size > 0, failing: [...new Set(failing)].sort() };
+  const failing = new Set<string>();
+  let passed = finished.size > 0;
+  for (const group of finished.values()) {
+    group.sort((a, b) => (b.created ?? 0) - (a.created ?? 0));
+    if (group[0].conclusion !== 'success') passed = false;
+    const last = group.find((run) => isRunFailed(run) || run.conclusion === 'success');
+    if (last && isRunFailed(last)) failing.add(last.repo);
+  }
+  return { passed, failing: [...failing].sort() };
 }
 
 export type CiHeadline =
@@ -102,14 +111,13 @@ export type CiHeadline =
  * incomplete: the page then never claims a pass.
  */
 export function ciHeadline(runs: CiRun[], flow: CiFlow | undefined, reliable: boolean): CiHeadline {
-  const off = flow?.testsOff ?? [];
-  if (flow && flow.testsTotal > 0 && off.length >= flow.testsTotal)
-    return { kind: 'tests_off', total: flow.testsTotal };
+  const { off, unknown, total } = flow?.tests ?? { off: [], unknown: [], total: 0 };
+  if (total > 0 && off.length === total) return { kind: 'tests_off', total };
   const health = developmentHealth(runs);
   if (health.failing.length) return { kind: 'failing', repos: health.failing };
   if (off.length) return { kind: 'tests_off_some', repos: off };
-  const switchesKnown = flow !== undefined && flow.testsTotal > 0 && !flow.testsUnknown.length;
-  return { kind: reliable && switchesKnown && health.known ? 'passing' : 'unknown' };
+  const known = total > 0 && !unknown.length && !flow?.unread.length;
+  return { kind: reliable && known && health.passed ? 'passing' : 'unknown' };
 }
 
 export type CiRunnerDescription =
