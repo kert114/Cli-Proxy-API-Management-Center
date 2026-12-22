@@ -226,8 +226,10 @@
     "headline": {
       "tests_off": "Bộ kiểm thử chính cho PR vào development đang tắt ở cả {{value}} kho mã được theo dõi",
       "tests_off_some": "Bộ kiểm thử chính cho PR vào development đang tắt ở {{repos}}",
-      "failing": "Nhánh development đang lỗi ở {{repos}}",
-      "passing": "Các lượt kiểm tra development gần nhất trong mẫu đã đạt"
+      "failing": "Lượt kiểm tra development gần nhất trong mẫu bị lỗi ở {{repos}}",
+      "passing": "Các lượt kiểm tra development hoàn tất gần nhất đã đạt",
+      "unknown": "Chưa xác nhận được trạng thái development",
+      "no_runs": "Không có lượt chạy GitHub nào trong mẫu"
     },
     "stale": "Đã cũ",
     "stale_detail": "Dữ liệu được tạo {{age}}; thường cập nhật mỗi 10 phút.",
@@ -297,7 +299,7 @@
       "not_checked": "Chưa kiểm tra",
       "off_in": "Đã tắt ở {{repos}}",
       "not_checked_in": "Chưa kiểm tra ở {{repos}}",
-      "last_moved": "Lần triển khai gần nhất bắt đầu",
+      "last_moved": "Lần cập nhật nhánh gần nhất",
       "unread": "Một số chi tiết chưa được xác nhận. Số tệp quy trình không đọc được: {{value}}",
       "sample": "mẫu {{value}}"
     },

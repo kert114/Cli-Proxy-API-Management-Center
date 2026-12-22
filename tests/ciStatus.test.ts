@@ -632,16 +632,27 @@ describe('CI status view review fixes', () => {
     expect(markup).not.toContain('No failed or active runs');
     expect(markup).toContain('GitHub API rate limited');
     const empty = render({ snapshot: parseCiSnapshot({ ...fixture, runs: [] }) });
-    expect(empty).toContain('data-tone="clear"');
-    expect(empty).toContain('No failed or active runs');
+    expect(empty).toContain('data-tone="partial" role="status"');
+    expect(empty).toContain('No GitHub runs sampled');
+    expect(empty).not.toContain('No failed or active runs');
+    // Runs from pull requests alone say nothing about development.
+    const other = render({
+      snapshot: parseCiSnapshot({
+        ...fixture,
+        runs: [{ ...fixture.runs[0], event: 'pull_request' }],
+      }),
+    });
+    expect(other).toContain('data-tone="partial" role="status"');
+    expect(other).toContain('Development status not confirmed');
   });
 
-  test('keeps failed status and marks partial data when the feed reports errors', async () => {
+  test('keeps the failure count and marks partial data when the feed reports errors', async () => {
     await i18n.changeLanguage('en');
     const markup = render({
       snapshot: parseCiSnapshot({ ...fixture, errors: ['GitHub API rate limited'] }),
     });
-    expect(markup).toContain('data-tone="failed"');
+    expect(markup).toContain('data-tone="partial" role="status"');
+    expect(markup).toContain('1 failed run');
     expect(markup).toContain('1 failed run');
     expect(markup).toContain('Partial data');
   });
@@ -817,7 +828,9 @@ describe('CI code flow view', () => {
       { tests_total: 11, tests_off: undefined, tests_unknown: undefined },
       { tests_off: ['sample-web', 'sample-web'] },
       { tests_off: ['sample-web'], tests_unknown: ['sample-web'] },
+      { tests_off: ['sample-web', ' sample-web '] },
       { unread: ['sample-web/ci.yml'] },
+      { unread: 'sample-web/ci.yml' },
     ]) {
       expect(headline(parse(passed, broken))).toEqual({ kind: 'unknown' });
     }
@@ -837,7 +850,7 @@ describe('CI code flow view', () => {
 
   test('never claims a pass from stale, failed or incomplete data', async () => {
     await i18n.changeLanguage('en');
-    const pass = 'Latest sampled development checks passed';
+    const pass = 'Latest completed development checks passed';
     const passed = { ...fixture, runs: [fixture.runs[0]] };
     const view = (extra: Record<string, unknown>, props = {}) =>
       renderToStaticMarkup(
@@ -857,6 +870,12 @@ describe('CI code flow view', () => {
     const old = { read_at: '2026-12-15T09:00:00Z' };
     expect(view({ locations: withMeta(old) })).not.toContain(pass);
     expect(view({ locations: withMeta({ read_at: null }) })).not.toContain(pass);
+    // Neither reading is stale next to the other, but the switches are stale by now.
+    const apart = {
+      generated_at: new Date(NOW - 20 * 60_000).toISOString(),
+      locations: withMeta({ read_at: new Date(NOW - 40 * 60_000).toISOString() }),
+    };
+    expect(view(apart)).not.toContain(pass);
   });
 
   test('says unavailable when merge rules are missing or malformed', async () => {
@@ -897,7 +916,7 @@ describe('CI code flow view', () => {
     expect(markup).toMatch(/data-state="unknown".*Not checked.*One\./);
     expect(markup).toContain('Off in sample-web');
     expect(markup).toContain('Not checked in sample-lab');
-    expect(markup).toMatch(/data-warn="true".*Three\..*Last deploy started.*1 hour ago/);
+    expect(markup).toMatch(/data-warn="true".*Three\..*Last branch update.*1 hour ago/);
     expect(markup).toMatch(/Past runs: 4 min · 16 jobs · \$0\.10.*sample of 2/);
   });
 
@@ -912,8 +931,10 @@ describe('CI code flow view', () => {
         compact: true,
       })
     );
-    expect(markup).toMatch(/<details[^>]*open=""[^>]*><summary>What runs \(2\)/);
-    expect(markup).toMatch(/<details(?![^>]*open)[^>]*><summary>What runs \(1\)/);
+    expect(markup).toMatch(
+      /<details[^>]*open=""[^>]*><summary aria-label="What runs \(2\): Pull request">What runs \(2\)/
+    );
+    expect(markup).toMatch(/<details(?![^>]*open)[^>]*><summary[^>]*>What runs \(1\)/);
   });
 
   test('keeps collector errors visible above the flow', async () => {

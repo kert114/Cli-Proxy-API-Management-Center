@@ -226,8 +226,10 @@
     "headline": {
       "tests_off": "추적 중인 저장소 {{value}}개 모두에서 development PR의 기본 테스트가 꺼져 있습니다",
       "tests_off_some": "development PR의 기본 테스트가 꺼진 저장소: {{repos}}",
-      "failing": "development 실패 저장소: {{repos}}",
-      "passing": "표본의 최근 development 검사가 통과했습니다"
+      "failing": "표본의 최근 development 검사가 실패한 저장소: {{repos}}",
+      "passing": "최근 완료된 development 검사가 통과했습니다",
+      "unknown": "development 상태가 확인되지 않았습니다",
+      "no_runs": "표본에 GitHub 실행이 없습니다"
     },
     "stale": "오래됨",
     "stale_detail": "데이터가 {{age}} 생성되었습니다. 보통 10분마다 갱신됩니다.",
@@ -297,7 +299,7 @@
       "not_checked": "확인 안 됨",
       "off_in": "꺼진 저장소: {{repos}}",
       "not_checked_in": "확인 안 된 저장소: {{repos}}",
-      "last_moved": "마지막 배포 시작",
+      "last_moved": "마지막 브랜치 업데이트",
       "unread": "일부 내용이 확인되지 않았습니다. 읽지 못한 워크플로 파일 수: {{value}}",
       "sample": "표본 {{value}}"
     },

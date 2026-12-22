@@ -225,8 +225,10 @@
     "headline": {
       "tests_off": "全部 {{value}} 個追蹤儲存庫中 development PR 的主測試套件均已關閉",
       "tests_off_some": "以下儲存庫中 development PR 的主測試套件已關閉：{{repos}}",
-      "failing": "development 在以下儲存庫失敗：{{repos}}",
-      "passing": "抽樣中最近的 development 檢查已通過"
+      "failing": "以下儲存庫抽樣中最近的 development 檢查失敗：{{repos}}",
+      "passing": "最近完成的 development 檢查已通過",
+      "unknown": "development 狀態未確認",
+      "no_runs": "未抽樣到 GitHub 執行"
     },
     "stale": "已過期",
     "stale_detail": "資料產生於{{age}}；通常每 10 分鐘更新一次。",
@@ -296,7 +298,7 @@
       "not_checked": "未檢查",
       "off_in": "已關閉：{{repos}}",
       "not_checked_in": "未檢查：{{repos}}",
-      "last_moved": "上次部署開始於",
+      "last_moved": "上次分支更新",
       "unread": "部分細節未確認。無法讀取的工作流程檔案數：{{value}}",
       "sample": "樣本數 {{value}}"
     },

@@ -25,12 +25,13 @@ import styles from './CiStatusPage.module.scss';
 
 const RUN_PAGE = 6;
 const RUN_FILTERS = ['failed', 'active', 'latest'] as const;
-const HEADLINE_TONES: Record<Exclude<CiHeadline['kind'], 'unknown'>, string> = {
+const HEADLINE_TONES: Record<CiHeadline['kind'], string> = {
   failing: 'failed',
   tests_off: 'active',
   tests_off_some: 'active',
   // A sampled pass is history, not proof about the newest commit, so it is not green.
   passing: 'partial',
+  unknown: 'partial',
 };
 
 export interface CiStatusViewProps {
@@ -164,7 +165,7 @@ function StatusCard({
   const reliable = !stale && error === undefined && !snapshot.errors.length;
   // Switches can be older than the snapshot when only their own refresh failed.
   const { flow } = snapshot;
-  const current = flow?.readAt !== undefined && !isCiStale(flow.readAt, snapshot.generatedAt);
+  const current = flow?.readAt !== undefined && !isCiStale(flow.readAt, now);
   const headline = ciHeadline(snapshot.runs, current ? flow : undefined, reliable);
   const sampled = [...new Set(snapshot.runs.map((run) => run.repo))].sort().join(', ');
   const unavailable = attention.tone === 'unavailable';
@@ -177,24 +178,23 @@ function StatusCard({
           .filter(Boolean)
           .join(' · ')
       : t(`ci_status.attention.${attention.tone}`);
-  const known = headline.kind !== 'unknown' && !unavailable;
-  const tone =
-    headline.kind === 'unknown' || unavailable ? attention.tone : HEADLINE_TONES[headline.kind];
+  const tone = unavailable ? 'unavailable' : HEADLINE_TONES[headline.kind];
+  const title = !snapshot.runs.length && headline.kind === 'unknown' ? 'no_runs' : headline.kind;
   return (
     <section className={styles.status} data-tone={tone} role="status">
       <div className={styles.statusMain}>
         <span className={styles.dot} aria-hidden="true" />
         <div>
           <h2>
-            {known
-              ? t(`ci_status.headline.${headline.kind}`, {
+            {unavailable
+              ? counts
+              : t(`ci_status.headline.${title}`, {
                   repos: 'repos' in headline ? headline.repos.join(', ') : '',
                   value: 'total' in headline ? count(headline.total) : '',
-                })
-              : counts}
+                })}
           </h2>
           <p>
-            {known && `${counts}. `}
+            {snapshot.runs.length > 0 && `${counts}. `}
             {unavailable
               ? t('ci_status.attention.unavailable_detail')
               : t('ci_status.attention.sample', { count: snapshot.runs.length })}

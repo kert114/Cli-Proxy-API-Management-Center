@@ -226,8 +226,10 @@
     "headline": {
       "tests_off": "Main test suites are off for development PRs in all {{value}} tracked repos",
       "tests_off_some": "Main test suites are off for development PRs in {{repos}}",
-      "failing": "Development is failing in {{repos}}",
-      "passing": "Latest sampled development checks passed"
+      "failing": "Latest sampled development check failed in {{repos}}",
+      "passing": "Latest completed development checks passed",
+      "unknown": "Development status not confirmed",
+      "no_runs": "No GitHub runs sampled"
     },
     "stale": "Stale",
     "stale_detail": "Data was generated {{age}}; it normally updates every 10 minutes.",
@@ -297,7 +299,7 @@
       "not_checked": "Not checked",
       "off_in": "Off in {{repos}}",
       "not_checked_in": "Not checked in {{repos}}",
-      "last_moved": "Last deploy started",
+      "last_moved": "Last branch update",
       "unread": "Some details are unconfirmed. Workflow files that could not be read: {{value}}",
       "sample": "sample of {{value}}"
     },

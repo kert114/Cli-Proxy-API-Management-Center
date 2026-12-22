@@ -164,8 +164,9 @@ const time = (value: unknown) => {
 };
 const texts = (value: unknown) =>
   Array.isArray(value) ? value.flatMap((item) => text(item) ?? []) : [];
-const isTextList = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((item) => text(item) !== undefined);
+/** Every item, trimmed, or nothing when any of them is unusable. */
+const textList = (value: unknown) =>
+  Array.isArray(value) && texts(value).length === value.length ? texts(value) : undefined;
 const records = (value: unknown) => (Array.isArray(value) ? value.filter(isRecord) : []);
 
 const isoDate = (value: unknown) => {
@@ -273,16 +274,14 @@ function parseSize(value: unknown): CiRunSize | undefined {
 /** A malformed gate must read as unavailable, never as "nothing is required". */
 function parseGate(value: unknown): CiGate | null {
   if (!isRecord(value) || !Array.isArray(value.groups) || !value.groups.length) return null;
-  const groups = value.groups.flatMap((group) =>
-    isRecord(group) &&
-    isTextList(group.repos) &&
-    group.repos.length &&
-    (group.rule === null || text(group.rule))
-      ? [{ repos: group.repos, rule: text(group.rule) ?? null }]
-      : []
-  );
+  const groups = records(value.groups).flatMap((group) => {
+    const repos = textList(group.repos);
+    return repos?.length && (group.rule === null || text(group.rule))
+      ? [{ repos, rule: text(group.rule) ?? null }]
+      : [];
+  });
   if (groups.length !== value.groups.length) return null;
-  return { groups, tests: isTextList(value.tests) ? value.tests : null };
+  return { groups, tests: textList(value.tests) ?? null };
 }
 
 function parseStep(item: Record<string, unknown>): CiFlowStep | undefined {
@@ -320,8 +319,10 @@ function parseStep(item: Record<string, unknown>): CiFlowStep | undefined {
 
 /** Lists that overlap, repeat or exceed the total would support a false claim, so drop them. */
 function parseTests(meta: Record<string, unknown>): CiFlow['tests'] {
-  const { tests_off: off, tests_unknown: unknown, tests_total: total } = meta;
-  if (!isTextList(off) || !isTextList(unknown) || !Number.isSafeInteger(total)) return undefined;
+  const total = meta.tests_total;
+  const off = textList(meta.tests_off);
+  const unknown = textList(meta.tests_unknown);
+  if (!off || !unknown || !textList(meta.unread) || !Number.isSafeInteger(total)) return undefined;
   const names = [...off, ...unknown];
   return new Set(names).size === names.length && Number(total) >= Math.max(names.length, 1)
     ? { off, unknown, total: Number(total) }

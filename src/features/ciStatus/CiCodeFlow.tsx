@@ -90,11 +90,13 @@ function Runs({ step, now, compact }: { step: CiFlowStep; now: number; compact: 
     );
   }
   // Phones start folded, except where something is off or behaves unexpectedly.
+  const open = step.runs.some(
+    (run) => run.warn || run.state || run.offIn.length > 0 || run.unknownIn.length > 0
+  );
+  const label = `${t('ci_status.flow.runs')} (${count(step.runs.length)})`;
   return (
-    <details className={styles.flowFold} open={step.runs.some((run) => run.warn || run.state)}>
-      <summary>
-        {t('ci_status.flow.runs')} ({count(step.runs.length)})
-      </summary>
+    <details className={styles.flowFold} open={open}>
+      <summary aria-label={`${label}: ${step.name}`}>{label}</summary>
       {list}
     </details>
   );

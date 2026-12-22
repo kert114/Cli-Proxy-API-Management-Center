@@ -225,8 +225,10 @@
     "headline": {
       "tests_off": "全部 {{value}} 个跟踪仓库中 development PR 的主测试套件均已关闭",
       "tests_off_some": "以下仓库中 development PR 的主测试套件已关闭：{{repos}}",
-      "failing": "development 在以下仓库失败：{{repos}}",
-      "passing": "抽样中最近的 development 检查已通过"
+      "failing": "以下仓库抽样中最近的 development 检查失败：{{repos}}",
+      "passing": "最近完成的 development 检查已通过",
+      "unknown": "development 状态未确认",
+      "no_runs": "未抽样到 GitHub 运行"
     },
     "stale": "已过期",
     "stale_detail": "数据生成于{{age}}；通常每 10 分钟更新一次。",
@@ -296,7 +298,7 @@
       "not_checked": "未检查",
       "off_in": "已关闭：{{repos}}",
       "not_checked_in": "未检查：{{repos}}",
-      "last_moved": "上次部署开始于",
+      "last_moved": "上次分支更新",
       "unread": "部分细节未确认。无法读取的工作流文件数：{{value}}",
       "sample": "样本数 {{value}}"
     },
