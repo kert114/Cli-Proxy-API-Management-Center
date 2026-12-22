@@ -12,12 +12,12 @@ import {
   defaultRunFilter,
   describeRunner,
   filterRuns,
-  groupLocations,
+  ciHeadline,
+  developmentHealth,
   compareValues,
   isCiStale,
   orderRuns,
   startCiPolling,
-  trendPoints,
   windowPair,
 } from '../src/features/ciStatus/ciStatusLogic';
 import { CiStatusView } from '../src/features/ciStatus/CiStatusView';
@@ -45,6 +45,65 @@ const window = (
   daily: [{ date: '2026-12-15', cost: 12.5 }],
   ...extra,
 });
+const SCAN = ['Secret scan'];
+const LOCATIONS = [
+  {
+    kind: 'meta',
+    name: 'Code flow',
+    where: '',
+    when: '',
+    checked: '2026-12-15',
+    rules_at: '2026-12-15T09:58:00Z',
+    tests_off: [],
+    tests_total: 2,
+    changed: [],
+  },
+  {
+    kind: 'step',
+    step: 1,
+    name: 'Pull request',
+    when: 'Every push',
+    where: 'GitHub Actions',
+    runs: [
+      {
+        scope: 'Sample API',
+        what: 'Unit tests.',
+        size: { minutes: 6.4, jobs: 19, cost: 0.09, sample: 30 },
+      },
+      { scope: 'Sample web', what: 'Lint.', off: true },
+    ],
+    gate: {
+      groups: [
+        { repos: ['sample-api', 'sample-web'], checks: SCAN },
+        { repos: ['sample-lab'], checks: [] },
+      ],
+      tests: [],
+    },
+  },
+  {
+    kind: 'branch',
+    step: 1,
+    name: 'Full label',
+    when: 'On request',
+    where: 'GitHub Actions',
+    runs: [{ scope: 'Sample API', what: 'Database tests.' }],
+    stops: 'Same rule.',
+  },
+  {
+    kind: 'step',
+    step: 2,
+    name: 'Production',
+    when: 'On merge to main',
+    where: 'Cloud Build',
+    runs: [{ scope: 'Deploy', what: 'Builds main.' }],
+    gate: { groups: [{ repos: ['sample-api'], checks: SCAN }], tests: ['sample-api'] },
+  },
+  { kind: 'extra', name: 'Weekly scan', when: 'Mondays', where: 'GitHub Actions' },
+];
+const withMeta = (extra: Record<string, unknown>) => [
+  { ...LOCATIONS[0], ...extra },
+  ...LOCATIONS.slice(1),
+];
 const fixture = {
   generated_at: GENERATED,
   errors: [],
@@ -114,18 +173,13 @@ const fixture = {
     { host: 'build-vm', jobs: 14, seconds: 3600, failed: 2 },
     { host: 'workstation', jobs: 3, seconds: 120, failed: null },
   ],
-  review: {
-    generated_at: '2026-12-15T09:45:00Z',
-    summary: 'Release workflow cost rose after cache misses.',
-    findings: ['Cache key changes on every push.'],
-  },
-  locations: [{ name: 'Unit tests', where: 'Blacksmith 4 vCPU', when: 'Every push' }],
+  locations: LOCATIONS,
 };
 
 const snapshot = () => parseCiSnapshot(structuredClone(fixture));
 
 describe('CI snapshot parsing', () => {
-  test('normalizes windows, runs, local executions, review and locations', () => {
+  test('normalizes windows, runs, local executions and the code flow', () => {
     const parsed = snapshot();
     expect(parsed.generatedAt).toBe(Date.parse(GENERATED));
     expect(parsed.windows['Last 24 hours']?.runners).toEqual([
@@ -139,9 +193,23 @@ describe('CI snapshot parsing', () => {
     });
     expect(parsed.runs[1].repo).toBe('sample-web');
     expect(parsed.local[1]).toEqual({ host: 'workstation', jobs: 3, seconds: 120, failed: null });
-    expect(parsed.review?.findings).toEqual(['Cache key changes on every push.']);
-    expect(parsed.locations).toEqual([
-      { name: 'Unit tests', where: 'Blacksmith 4 vCPU', when: 'Every push' },
+    expect(parsed.flow).toMatchObject({ checked: '2026-12-15', testsOff: [], testsTotal: 2 });
+    expect(parsed.flow?.steps.map(({ step, branch }) => [step, branch])).toEqual([
+      [1, false],
+      [1, true],
+      [2, false],
+    ]);
+    expect(parsed.flow?.steps[0].runs).toEqual([
+      {
+        scope: 'Sample API',
+        what: 'Unit tests.',
+        off: false,
+        size: { minutes: 6.4, jobs: 19, cost: 0.09, sample: 30 },
+      },
+      { scope: 'Sample web', what: 'Lint.', off: true, size: undefined },
+    ]);
+    expect(parsed.flow?.extras).toEqual([
+      { name: 'Weekly scan', when: 'Mondays', where: 'GitHub Actions' },
     ]);
   });
 
@@ -156,6 +224,12 @@ describe('CI snapshot parsing', () => {
     });
     expect(partial.windows['Last 24 hours']?.summary).toMatchObject({ cost: null, jobs: 3 });
     expect(partial.runs[0].seconds).toBeNull();
+  });
+
+  test('treats a missing or older location list as no code flow', () => {
+    for (const locations of [undefined, [], [{ name: 'Old', where: 'x', when: 'y' }]]) {
+      expect(parseCiSnapshot({ ...fixture, locations }).flow).toBeUndefined();
+    }
   });
 
   test('drops links outside 60xAI GitHub Actions runs for the same repository', () => {
@@ -263,17 +337,6 @@ describe('CI status logic', () => {
       partial: false,
     });
     expect(ciAttention([]).tone).toBe('clear');
-  });
-
-  test('joins previous and current daily costs into one ordered trend', () => {
-    const parsed = snapshot();
-    const { current, previous } = windowPair(parsed, '7d');
-    expect(trendPoints(current, previous)).toEqual([
-      { date: '2026-12-07', cost: 7 },
-      { date: '2026-12-13', cost: 10 },
-      { date: '2026-12-14', cost: 11 },
-      { date: '2026-12-15', cost: 12.5 },
-    ]);
   });
 });
 
@@ -434,14 +497,11 @@ describe('CI status view', () => {
     expect(markup).toContain('pull_request');
   });
 
-  test('shows where jobs run, runner SKUs, the review and source limits', async () => {
+  test('shows where jobs run, runner SKUs and source limits', async () => {
     await i18n.changeLanguage('en');
     const markup = render();
     expect(markup).toContain('build-vm');
     expect(markup).toContain('blacksmith-4vcpu-ubuntu-2404');
-    expect(markup).toContain('Blacksmith 4 vCPU');
-    expect(markup).toContain('Release workflow cost rose after cache misses.');
-    expect(markup).toContain('Cache key changes on every push.');
     expect(markup).toContain('Blacksmith list price');
     expect(markup).toContain('Sampled from the synthetic fixture');
     expect(markup).toContain('+25%');
@@ -516,62 +576,6 @@ test('routes /ci under Observe directly after Agent Activity', () => {
 });
 
 describe('CI review fixes', () => {
-  const win = (
-    label: string,
-    start: string | undefined,
-    end: string | undefined,
-    daily: { date: string; cost: number }[]
-  ) =>
-    parseCiSnapshot({
-      ...fixture,
-      windows: [{ ...fixture.windows[0], label, start, end, daily }],
-    }).windows[label as 'Last 24 hours'];
-
-  test('sums the shared UTC date when rolling 24h windows touch', () => {
-    const previous = win('Previous 24 hours', '2026-12-13T10:00:00Z', '2026-12-14T10:00:00Z', [
-      { date: '2026-12-13', cost: 3 },
-      { date: '2026-12-14', cost: 4 },
-    ]);
-    const current = win('Last 24 hours', '2026-12-14T10:00:00Z', '2026-12-15T10:00:00Z', [
-      { date: '2026-12-14', cost: 6 },
-      { date: '2026-12-15', cost: 2 },
-    ]);
-    expect(trendPoints(current, previous).map((point) => point.cost)).toEqual([3, 10, 2]);
-  });
-
-  test('sums the shared UTC date when rolling 7d windows touch', () => {
-    const previous = win('Previous 7 days', '2026-12-01T10:00:00Z', '2026-12-08T10:00:00Z', [
-      { date: '2026-12-07', cost: 5 },
-      { date: '2026-12-08', cost: 1.5 },
-    ]);
-    const current = win('Last 7 days', '2026-12-08T10:00:00Z', '2026-12-15T10:00:00Z', [
-      { date: '2026-12-08', cost: 2 },
-      { date: '2026-12-15', cost: 4 },
-    ]);
-    expect(trendPoints(current, previous)).toEqual([
-      { date: '2026-12-07', cost: 5 },
-      { date: '2026-12-08', cost: 3.5 },
-      { date: '2026-12-15', cost: 4 },
-    ]);
-  });
-
-  test('shows only the current window when cached windows do not touch', () => {
-    const current = win('Last 24 hours', '2026-12-14T10:00:00Z', '2026-12-15T10:00:00Z', [
-      { date: '2026-12-14', cost: 6 },
-      { date: '2026-12-15', cost: 2 },
-    ]);
-    const stale = win('Previous 24 hours', '2026-12-13T09:50:00Z', '2026-12-14T09:50:00Z', [
-      { date: '2026-12-13', cost: 3 },
-      { date: '2026-12-14', cost: 4 },
-    ]);
-    const undated = win('Previous 24 hours', undefined, undefined, [
-      { date: '2026-12-14', cost: 4 },
-    ]);
-    for (const previous of [stale, undated, undefined]) {
-      expect(trendPoints(current, previous).map((point) => point.cost)).toEqual([6, 2]);
-    }
-  });
-
   test('never reports a clear feed when the GitHub feed failed with no runs', () => {
     expect(ciAttention([], ['GitHub API rate limited'])).toMatchObject({
       tone: 'unavailable',
@@ -664,14 +668,6 @@ describe('CI status view review fixes', () => {
     expect(markup).toContain('Show all 16');
   });
 
-  test('puts the latest agent assessment next to the top status', async () => {
-    await i18n.changeLanguage('en');
-    const markup = render();
-    const review = markup.indexOf('Release workflow cost rose after cache misses.');
-    expect(review).toBeGreaterThan(markup.indexOf('1 failed run'));
-    expect(review).toBeLessThan(markup.indexOf('Sampled runs'));
-  });
-
   test('compares runner cost by name and shows missing previous runners as unknown', async () => {
     await i18n.changeLanguage('en');
     const withPrevious = parseCiSnapshot({
@@ -685,7 +681,7 @@ describe('CI status view review fixes', () => {
       ],
     });
     const runnerSection = (markup: string) =>
-      markup.slice(markup.indexOf('Runners'), markup.indexOf('<h2>Last 24 hours</h2>'));
+      markup.slice(markup.indexOf('Runners'), markup.indexOf('Source limits'));
     expect(runnerSection(render({ snapshot: withPrevious }))).toContain('+100%');
     const missing = runnerSection(render());
     expect(missing).toContain('No previous data');
@@ -701,68 +697,7 @@ describe('CI status view review fixes', () => {
   });
 });
 
-const REAL_LOCATIONS = [
-  { name: 'Commit and push', where: 'Developer checkout', when: 'Every commit and push' },
-  { name: 'Affected tests', where: 'Checkout or eligible Linux worker', when: 'Before push' },
-  { name: 'Heavy work', where: 'Eligible Linux worker', when: 'Long local jobs' },
-  {
-    name: 'Platform PR and development',
-    where: 'GitHub Actions on Blacksmith',
-    when: 'Pull requests and development',
-  },
-  {
-    name: 'Pipelines PR and development',
-    where: 'GitHub Actions on GitHub-hosted runners',
-    when: 'Pull requests and development',
-  },
-  { name: 'PostgreSQL', where: 'Service-backed PostgreSQL job', when: 'Full CI only' },
-  {
-    name: 'Platform browser gate',
-    where: 'Playwright Chromium on Blacksmith 8 vCPU',
-    when: 'Full CI only',
-  },
-  { name: 'Hosted-dev smoke', where: 'Hosted dev, read-only', when: 'Manual' },
-  {
-    name: 'AI Brain release rehearsal',
-    where: 'Isolated browser on the deployed build',
-    when: 'Release candidates',
-  },
-  { name: 'Cost coverage', where: 'Blacksmith and GitHub runners', when: 'Every window' },
-];
-
-describe('CI job routing', () => {
-  test('groups reported locations into flow steps, keeps unknown entries and drops duplicates', () => {
-    const { reported, groups } = groupLocations([
-      ...REAL_LOCATIONS,
-      { name: 'Nightly fuzzing', where: 'Somewhere new', when: '' },
-      { name: '  postgresql ', where: 'Service-backed PostgreSQL job', when: 'Full CI only' },
-    ]);
-    expect(reported).toBe(true);
-    const names = (key: keyof typeof groups) => groups[key].map((item) => item.name);
-    expect(names('local')).toEqual(['Commit and push', 'Affected tests', 'Heavy work']);
-    expect(names('pr')).toEqual(['Platform PR and development', 'Pipelines PR and development']);
-    expect(names('full')).toEqual(['PostgreSQL', 'Platform browser gate']);
-    expect(names('release')).toEqual(['AI Brain release rehearsal']);
-    expect(names('manual')).toEqual(['Hosted-dev smoke']);
-    expect(names('coverage')).toEqual(['Cost coverage']);
-    expect(names('other')).toEqual(['Nightly fuzzing']);
-  });
-
-  test('keeps routes named like Object prototype members visible under Other', () => {
-    const { groups } = groupLocations([
-      { name: 'constructor', where: 'Somewhere new', when: '' },
-      { name: '__proto__', where: 'Somewhere else', when: '' },
-      { name: 'toString', where: 'Elsewhere', when: '' },
-    ]);
-    expect(groups.other.map((item) => item.name)).toEqual(['constructor', '__proto__', 'toString']);
-  });
-
-  test('reports missing or empty routing as not reported', () => {
-    expect(groupLocations(undefined).reported).toBe(false);
-    expect(groupLocations([]).reported).toBe(false);
-    expect(Object.values(groupLocations(undefined).groups).flat()).toEqual([]);
-  });
-
+describe('CI runner names', () => {
   test('describes runner labels in plain terms and leaves unknown labels alone', () => {
     expect(describeRunner('blacksmith-4vcpu-ubuntu-2404')).toEqual({
       kind: 'blacksmith',
@@ -786,72 +721,107 @@ describe('CI job routing', () => {
   });
 });
 
-describe('CI job flow view', () => {
-  const realSnapshot = (extra: Record<string, unknown> = {}) =>
-    parseCiSnapshot({ ...structuredClone(fixture), locations: REAL_LOCATIONS, ...extra });
-  const render = (props: Partial<Parameters<typeof CiStatusView>[0]> = {}) =>
+describe('CI code flow view', () => {
+  const render = (extra: Record<string, unknown> = {}) =>
     renderToStaticMarkup(
       createElement(CiStatusView, {
-        snapshot: realSnapshot(),
+        snapshot: parseCiSnapshot({ ...structuredClone(fixture), ...extra }),
         now: NOW,
         range: '24h',
         onRangeChange: () => {},
-        ...props,
       })
     );
-  const between = (markup: string, from: string, to: string) =>
-    markup.slice(markup.indexOf(from), markup.indexOf(to, markup.indexOf(from) + 1));
 
-  test('shows the job flow after the runs and before spend', async () => {
+  test('puts the code flow right after the status, before runs, spend and folded costs', async () => {
     await i18n.changeLanguage('en');
     const markup = render();
-    const flow = markup.indexOf('How jobs flow');
-    expect(flow).toBeGreaterThan(markup.indexOf('Sampled runs'));
-    expect(flow).toBeLessThan(markup.indexOf('Last 24 hours'));
-    expect(markup).not.toContain('Where jobs run');
-    for (const step of ['Before push', 'Pull request and development', 'Release']) {
-      expect(markup).toContain(step);
-    }
-    expect(markup).toContain('Full CI');
-    expect(markup).toContain('Conditional');
-    expect(markup).toContain('Optional, manual');
-    expect(markup.match(/<ol>/g)).toHaveLength(1);
-    expect(markup.match(/<ol[ >]/g)).toHaveLength(2);
+    const order = [
+      'role="status"',
+      'How a change reaches production',
+      'Sampled runs',
+      'CI spend trend',
+      'Costs and machines',
+      'Observed activity',
+    ].map((text) => markup.indexOf(text));
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(markup).not.toContain('<details open');
   });
 
-  test('puts each exact route behind its own step disclosure without duplication', async () => {
+  test('says what runs, where, when, how much and what can stop each step', async () => {
     await i18n.changeLanguage('en');
     const markup = render();
-    const release = between(markup, 'data-step="release"', 'data-step="manual"');
-    expect(release).toContain('<details');
-    expect(release).toContain('AI Brain release rehearsal');
-    expect(release).toContain('Isolated browser on the deployed build');
-    expect(release).toContain('Release candidates');
-    expect(markup.split('Playwright Chromium on Blacksmith 8 vCPU')).toHaveLength(2);
-    expect(between(markup, 'data-step="local"', 'data-step="pr"')).toContain('Heavy work');
-    expect(markup).toContain('Cost coverage');
+    const step = markup.slice(markup.indexOf('Pull request'), markup.indexOf('Full label'));
+    for (const text of ['Every push', 'GitHub Actions', 'Unit tests.', '6 min', '19 jobs', '$0.09'])
+      expect(step).toContain(text);
+    expect(step).toContain('Middle of 30 recent runs');
+    expect(step).toMatch(/data-off="true".*Off.*Lint\./);
+    expect(step).toContain('<strong>Secret scan</strong>');
+    expect(step).toContain('sample-lab: Nothing');
+    expect(step).toContain('Test results are not required');
+    const production = markup.slice(markup.indexOf('Production'));
+    expect(production).toContain('Tests must pass in sample-api');
+    expect(markup).toMatch(/data-branch="true".*Full label.*Optional/);
   });
 
-  test('keeps unknown routes and says when routing detail is missing', async () => {
+  test('warns when the described workflows changed later', async () => {
     await i18n.changeLanguage('en');
-    const unknown = render({
-      snapshot: realSnapshot({
-        locations: [{ name: 'Nightly fuzzing', where: 'Somewhere new', when: 'Nightly' }],
-      }),
+    expect(render()).not.toContain('may be out of date');
+    const markup = render({ locations: withMeta({ changed: ['sample-api/ci.yml'] }) });
+    expect(markup).toContain('Changed since 2026-12-15: sample-api/ci.yml');
+  });
+
+  test('says when the collector sent no code flow', async () => {
+    await i18n.changeLanguage('en');
+    expect(render({ locations: undefined })).toContain('The code flow is not reported yet.');
+  });
+
+  test('leads with switched-off tests, then a failing branch, then a pass', async () => {
+    const push = (repo: string, conclusion: string, created: string) => ({
+      ...fixture.runs[0],
+      repo,
+      conclusion,
+      created,
     });
-    expect(unknown).toContain('Other reported routes');
-    expect(unknown).toContain('Somewhere new');
-    const missing = render({ snapshot: realSnapshot({ locations: undefined }) });
-    expect(missing).toContain('How jobs flow');
-    expect(missing).toContain('The collector did not report exact routing');
-    expect(missing).not.toContain('Other reported routes');
+    const passed = [push('sample-api', 'success', '2026-12-15T09:00:00Z')];
+    const failed = [...passed, push('sample-api', 'failure', '2026-12-15T09:30:00Z')];
+    const parse = (runs: unknown[], meta = {}) =>
+      parseCiSnapshot({ ...fixture, runs, locations: withMeta(meta) });
+    const headline = (value: ReturnType<typeof parse>) => ciHeadline(value.runs, value.flow);
+    const allOff = { tests_off: ['sample-api', 'sample-web'] };
+    expect(headline(parse(failed, allOff))).toEqual({ kind: 'tests_off' });
+    expect(headline(parse(failed, { tests_off: ['sample-web'] }))).toEqual({
+      kind: 'failing',
+      repos: ['sample-api'],
+    });
+    expect(headline(parse(passed, { tests_off: ['sample-web'] }))).toEqual({
+      kind: 'tests_off_some',
+      repos: ['sample-web'],
+    });
+    expect(headline(parse(passed))).toEqual({ kind: 'passing' });
+    expect(headline(parse([]))).toEqual({ kind: 'unknown' });
+    // A cancelled or running newer push does not hide the last real result.
+    const cancelled = push('sample-api', 'cancelled', '2026-12-15T09:45:00Z');
+    expect(developmentHealth(parse([...failed, cancelled]).runs).failing).toEqual(['sample-api']);
+
+    await i18n.changeLanguage('en');
+    expect(render({ locations: withMeta(allOff) })).toContain(
+      'Automatic tests are off in every repo'
+    );
   });
 
-  test('separates observed activity from typical routing with readable runner names', async () => {
+  test('keeps collector errors visible above the flow', async () => {
+    await i18n.changeLanguage('en');
+    const markup = render({ errors: ['GitHub rate limited'] });
+    expect(markup.indexOf('GitHub rate limited')).toBeLessThan(
+      markup.indexOf('How a change reaches production')
+    );
+  });
+
+  test('shows observed activity with readable runner names', async () => {
     await i18n.changeLanguage('en');
     const markup = render();
-    const observed = between(markup, 'Observed activity', 'Last 24 hours</h2>');
-    expect(observed).toContain('cannot attribute');
+    const observed = markup.slice(markup.indexOf('Observed activity'));
     expect(observed).toContain('Local machines');
     expect(observed).toContain('build-vm');
     expect(observed).toContain('2 non-pass');
@@ -861,17 +831,9 @@ describe('CI job flow view', () => {
     expect(observed).toContain('No previous data');
     expect(observed).toContain('Not reported');
   });
-
-  test('collapses source limits but keeps collector errors visible', async () => {
-    await i18n.changeLanguage('en');
-    const markup = render({ snapshot: realSnapshot({ errors: ['GitHub rate limited'] }) });
-    expect(markup).toMatch(/<details[^>]*><summary[^>]*>Source limits and notes/);
-    expect(markup).not.toContain('<details open');
-    expect(markup.indexOf('GitHub rate limited')).toBeLessThan(markup.indexOf('How jobs flow'));
-  });
 });
 
-describe('CI job flow copy and interpolation', () => {
+describe('CI copy and interpolation', () => {
   const LOCALES = ['en', 'zh-CN', 'zh-TW', 'ru', 'vi', 'ko'];
   const locale = (name: string) =>
     JSON.parse(readFileSync(`src/i18n/locales/${name}.json`, 'utf8')) as Record<
@@ -889,31 +851,22 @@ describe('CI job flow copy and interpolation', () => {
             ...new Set(String(value).match(/\{\{\s*[\w.]+\s*\}\}/g) ?? []),
           ].sort(),
         };
-  const render = (language: string, locations = REAL_LOCATIONS) =>
-    i18n.changeLanguage(language).then(() =>
-      renderToStaticMarkup(
+
+  test('fills every placeholder in rendered strings in every locale', async () => {
+    const meta = { changed: ['sample-api/ci.yml'], tests_off: ['sample-web'] };
+    for (const language of LOCALES) {
+      await i18n.changeLanguage(language);
+      const markup = renderToStaticMarkup(
         createElement(CiStatusView, {
-          snapshot: parseCiSnapshot({ ...structuredClone(fixture), locations }),
+          snapshot: parseCiSnapshot({ ...structuredClone(fixture), locations: withMeta(meta) }),
           now: NOW,
           range: '24h',
           onRangeChange: () => {},
         })
-      )
-    );
-  const withUnknown = [
-    ...REAL_LOCATIONS,
-    { name: 'Nightly fuzzing', where: 'Somewhere new', when: 'Nightly' },
-  ];
-
-  test('fills every placeholder in rendered strings in every locale', async () => {
-    for (const language of LOCALES) {
-      const markup = await render(language, withUnknown);
+      );
       expect(markup).not.toMatch(/\{\{|\}\}/);
     }
-    const english = await render('en', withUnknown);
-    expect(english).toContain('Exact routing (3)');
-    expect(english).toContain('Exact routing (2)');
-    expect(english).toContain('Other reported routes (1)');
+    await i18n.changeLanguage('en');
   });
 
   test('uses the same placeholders in every locale', () => {
@@ -928,9 +881,12 @@ describe('CI job flow copy and interpolation', () => {
 
   test('passes exactly the placeholders each CI status string uses', () => {
     const english = placeholders(locale('en').ci_status);
-    const sources = ['CiJobFlow.tsx', 'CiStatusView.tsx', 'CiStatusParts.tsx'].map((file) =>
-      readFileSync(`src/features/ciStatus/${file}`, 'utf8')
-    );
+    const sources = [
+      'CiCodeFlow.tsx',
+      'CiCostDetails.tsx',
+      'CiStatusView.tsx',
+      'CiStatusParts.tsx',
+    ].map((file) => readFileSync(`src/features/ciStatus/${file}`, 'utf8'));
     const calls = sources.flatMap((source) => [
       ...source.matchAll(/\bt\(\s*'ci_status\.([\w.]+)',\s*\{([\s\S]*?)\}\s*\)/g),
     ]);
@@ -946,114 +902,15 @@ describe('CI job flow copy and interpolation', () => {
       }
     }
   });
-
-  test('states when Full CI is required and where its jobs run', async () => {
-    const markup = await render('en');
-    const full = markup.slice(markup.indexOf('data-kind="full"'));
-    expect(markup).not.toContain('not a required step');
-    expect(full).not.toContain('Also runs on full-ci or manual validation');
-    expect(full).toContain(
-      'High-risk Platform changes require the full-ci label. You can also request full CI manually.'
-    );
-    expect(full).toContain('<code>full-ci</code>');
-    expect(full).toContain('PostgreSQL service tests · Platform and Pipelines');
-    expect(full).toContain('Playwright Chromium tests · Platform only');
-    expect(full).toMatch(/Blacksmith 8 vCPU runner/);
-    expect(full).toContain('mocked API');
-  });
-
-  test('says concretely where each step runs', async () => {
-    const markup = await render('en');
-    expect(markup).not.toContain('Started by hand when wanted');
-    const local = markup.slice(markup.indexOf('data-step="local"'));
-    expect(local).toContain('Git hooks run in your checkout');
-    expect(local).toContain('vm1 or vm2');
-    const release = markup.slice(markup.indexOf('data-step="release"'));
-    expect(release).toContain('Pre-release rehearsal');
-    expect(release).toContain('An isolated browser on hosted dev, outside GitHub Actions');
-    expect(release).toContain('Required before marking a release candidate ready');
-    const sequence = release.slice(release.indexOf('<ol'), release.indexOf('</ol>'));
-    const order = ['Upload', 'Wait for processing', 'Ask', 'Open cited source', 'Cleanup'].map(
-      (job) => sequence.indexOf(`>${job}<`)
-    );
-    expect(order.every((index) => index >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    const manual = markup.slice(markup.indexOf('data-step="manual"'));
-    expect(manual).toContain('Optional manual GitHub Actions run on Blacksmith');
-    expect(manual).toContain('against hosted dev');
-    expect(manual).toContain('Signs in and checks pages');
-    expect(manual).toContain('read-only');
-  });
-
-  test('places the release rehearsal outside GitHub Actions in every locale', () => {
-    for (const name of LOCALES) {
-      const { flow } = locale(name).ci_status as {
-        flow: { steps: Record<string, Record<string, string>>; jobs: Record<string, string> };
-      };
-      const where = flow.steps.release.where;
-      expect({ name, runsInActions: /^GitHub Actions/.test(where) }).toEqual({
-        name,
-        runsInActions: false,
-      });
-      expect({ name, namesActions: where.includes('GitHub Actions') }).toEqual({
-        name,
-        namesActions: true,
-      });
-      expect({ name, open: typeof flow.jobs.open_source }).toEqual({ name, open: 'string' });
-    }
-    const english = (
-      locale('en').ci_status as { flow: { steps: Record<string, Record<string, string>> } }
-    ).flow.steps.release;
-    expect(english.where).toBe('An isolated browser on hosted dev, outside GitHub Actions');
-    expect(english.trigger).toBe('Required before marking a release candidate ready');
-  });
-
-  test('describes Full CI as a PostgreSQL service and Playwright Chromium', async () => {
-    const markup = await render('en');
-    const full = markup.slice(markup.indexOf('data-kind="full"'));
-    expect(full).toContain('PostgreSQL service');
-    expect(full).toContain('Playwright Chromium');
-  });
-
-  test('renders routes named like Object prototype members under Other', async () => {
-    const markup = await render('en', [
-      ...REAL_LOCATIONS,
-      { name: 'constructor', where: 'Somewhere new', when: '' },
-      { name: '__proto__', where: 'Somewhere else', when: '' },
-    ]);
-    const other = markup.slice(markup.indexOf('Other reported routes (2)'));
-    expect(markup).toContain('Other reported routes (2)');
-    expect(other).toContain('<dt>constructor</dt>');
-    expect(other).toContain('<dt>__proto__</dt>');
-  });
-
-  test('gives small flow labels and branch notes secondary text contrast', () => {
-    const scss = readFileSync('src/features/ciStatus/CiStatusPage.module.scss', 'utf8');
-    const facts = scss.slice(scss.indexOf('.stepFacts {'), scss.indexOf('.chips {'));
-    expect(facts).toMatch(/dt \{[^}]*color: var\(--text-secondary\)/);
-    expect(scss).toMatch(/\.branchNote \{[^}]*color: var\(--text-secondary\)/);
-  });
-
-  test('keeps Full CI attached to step 2 as a side branch, not a gate before release', async () => {
-    const markup = await render('en');
-    const pr = markup.slice(
-      markup.indexOf('data-step="pr"'),
-      markup.indexOf('data-step="release"')
-    );
-    expect(pr).toContain('data-kind="full"');
-    expect(pr).toContain('Branch of step 2');
-    expect(pr).toContain('Release does not wait for it unless it is required');
-    const scss = readFileSync('src/features/ciStatus/CiStatusPage.module.scss', 'utf8');
-    const desktop = scss.slice(scss.indexOf('.flow {'), scss.indexOf('@media'));
-    expect(desktop).not.toContain('grid-row: span 2');
-    expect(desktop).toMatch(/\.branch \{[^}]*grid-column: 1 \/ -1/);
-  });
 });
 
 describe('CI observed activity at narrow widths', () => {
   test('lets runner comparisons wrap instead of overflowing', () => {
     const scss = readFileSync('src/features/ciStatus/CiStatusPage.module.scss', 'utf8');
-    const activity = scss.slice(scss.indexOf('.activity {'), scss.indexOf('.limitsDisclosure'));
+    const activity = scss.slice(
+      scss.indexOf('.activity {'),
+      scss.indexOf('@media (max-width: 860px)')
+    );
     expect(activity).not.toMatch(/td \{[^}]*white-space: nowrap/);
     expect(activity).toMatch(/\.delta \{[^}]*white-space: normal/);
     expect(activity).toMatch(/overflow-wrap: anywhere/);
@@ -1066,13 +923,5 @@ describe('CI observed activity at narrow widths', () => {
     expect(activity).toMatch(
       /td:not\(:has\(\.delta\)\),\s*td > :not\(\.delta\) \{[^}]*white-space: normal/
     );
-  });
-
-  test('lets long step tags wrap inside narrow cards', () => {
-    const scss = readFileSync('src/features/ciStatus/CiStatusPage.module.scss', 'utf8');
-    expect(scss).toMatch(/\.stepHead \{[^}]*flex-wrap: wrap/);
-    const pill = scss.slice(scss.indexOf('.stepPill {'), scss.indexOf('.stepTrigger {'));
-    expect(pill).not.toContain('flex: none');
-    expect(pill).toContain('overflow-wrap: anywhere');
   });
 });

@@ -45,7 +45,6 @@ export interface CiWindow {
   summary: CiSummary | null;
   repos: CiRepoCost[];
   workflows: CiWorkflowCost[];
-  daily: { date: string; cost: number }[];
   runners?: CiRunnerCost[];
 }
 
@@ -70,16 +69,49 @@ export interface CiLocal {
   failed: Num;
 }
 
-export interface CiReview {
-  generatedAt?: number;
-  summary: string;
-  findings: string[];
+/** Middle values over recent runs of one route. */
+export interface CiRunSize {
+  minutes: number;
+  jobs: number;
+  cost: Num;
+  sample: number;
 }
 
-export interface CiLocation {
+export interface CiFlowRun {
+  scope: string;
+  what: string;
+  /** The workflow exists but no longer starts by itself. */
+  off: boolean;
+  size?: CiRunSize;
+}
+
+export interface CiGate {
+  /** Repositories grouped by the checks GitHub requires, biggest group first. */
+  groups: { repos: string[]; checks: string[] }[];
+  /** Repositories where a test or lint result is among the required checks. */
+  tests: string[];
+}
+
+export interface CiFlowStep {
+  step: number;
+  /** An optional extra on top of the numbered step, not a step of its own. */
+  branch: boolean;
   name: string;
-  where: string;
   when: string;
+  where: string;
+  runs: CiFlowRun[];
+  stops?: string;
+  gate?: CiGate;
+}
+
+export interface CiFlow {
+  checked?: string;
+  rulesAt?: number;
+  testsOff: string[];
+  testsTotal: number;
+  changed: string[];
+  steps: CiFlowStep[];
+  extras: { name: string; when: string; where: string }[];
 }
 
 export interface SpendDay {
@@ -103,8 +135,7 @@ export interface CiSnapshot {
   windows: Partial<Record<CiWindowLabel, CiWindow>>;
   runs: CiRun[];
   local: CiLocal[];
-  review?: CiReview;
-  locations?: CiLocation[];
+  flow?: CiFlow;
   spendTrend?: SpendTrend;
 }
 
@@ -178,11 +209,6 @@ function parseWindow(value: Record<string, unknown>): CiWindow | undefined {
       value.repos
     ),
     workflows: named(workflow)(value.workflows),
-    daily: records(value.daily).flatMap((item) => {
-      const date = text(item.date);
-      const cost = num(item.cost);
-      return date && /^\d{4}-\d{2}-\d{2}$/.test(date) && cost !== null ? [{ date, cost }] : [];
-    }),
     runners: Array.isArray(value.runners)
       ? named((item, name) => ({ ...workflow(item, name), minutes: num(item.minutes) }))(
           value.runners
@@ -217,6 +243,67 @@ function parseSpendTrend(value: unknown): SpendTrend | undefined {
   return repos.length ? { start, end, partialDate: isoDate(value.partial_date), repos } : undefined;
 }
 
+function parseSize(value: unknown): CiRunSize | undefined {
+  if (!isRecord(value)) return undefined;
+  const minutes = num(value.minutes);
+  const jobs = num(value.jobs);
+  const sample = num(value.sample);
+  return minutes === null || jobs === null || !sample
+    ? undefined
+    : { minutes, jobs, cost: num(value.cost), sample };
+}
+
+function parseStep(item: Record<string, unknown>): CiFlowStep | undefined {
+  const name = text(item.name);
+  const step = num(item.step);
+  if (!name || step === null) return undefined;
+  const gate = isRecord(item.gate) ? item.gate : undefined;
+  return {
+    step,
+    branch: item.kind === 'branch',
+    name,
+    when: text(item.when) ?? '',
+    where: text(item.where) ?? '',
+    runs: records(item.runs).flatMap((run) => {
+      const scope = text(run.scope);
+      const what = text(run.what);
+      return scope && what
+        ? [{ scope, what, off: run.off === true, size: parseSize(run.size) }]
+        : [];
+    }),
+    stops: text(item.stops),
+    gate: gate && {
+      groups: records(gate.groups).map((group) => ({
+        repos: texts(group.repos),
+        checks: texts(group.checks),
+      })),
+      tests: texts(gate.tests),
+    },
+  };
+}
+
+/** The backend passes `locations` through unchanged, so the code flow travels in it. */
+function parseFlow(value: unknown): CiFlow | undefined {
+  const items = records(value);
+  const steps = items.flatMap((item) =>
+    item.kind === 'step' || item.kind === 'branch' ? (parseStep(item) ?? []) : []
+  );
+  if (!steps.length) return undefined;
+  const meta = items.find((item) => item.kind === 'meta') ?? {};
+  return {
+    checked: isoDate(meta.checked),
+    rulesAt: time(meta.rules_at),
+    testsOff: texts(meta.tests_off),
+    testsTotal: num(meta.tests_total) ?? 0,
+    changed: texts(meta.changed),
+    steps,
+    extras: items.flatMap((item) => {
+      const name = item.kind === 'extra' ? text(item.name) : undefined;
+      return name ? [{ name, when: text(item.when) ?? '', where: text(item.where) ?? '' }] : [];
+    }),
+  };
+}
+
 function parseRun(value: Record<string, unknown>): CiRun | undefined {
   const repo = repoName(value.repo);
   const workflow = text(value.workflow);
@@ -249,8 +336,6 @@ export function parseCiSnapshot(payload: unknown): CiSnapshot {
     const parsed = parseWindow(item);
     if (parsed && !windows[parsed.label]) windows[parsed.label] = parsed;
   }
-  const review = isRecord(payload.review) ? payload.review : undefined;
-  const reviewSummary = text(review?.summary);
   return {
     generatedAt,
     errors: texts(payload.errors),
@@ -263,21 +348,7 @@ export function parseCiSnapshot(payload: unknown): CiSnapshot {
         ? [{ host, jobs: num(item.jobs), seconds: num(item.seconds), failed: num(item.failed) }]
         : [];
     }),
-    review:
-      review && reviewSummary
-        ? {
-            generatedAt: time(review.generated_at),
-            summary: reviewSummary,
-            findings: texts(review.findings),
-          }
-        : undefined,
-    locations: Array.isArray(payload.locations)
-      ? records(payload.locations).flatMap((item) => {
-          const name = text(item.name);
-          const where = text(item.where);
-          return name && where ? [{ name, where, when: text(item.when) ?? '' }] : [];
-        })
-      : undefined,
+    flow: parseFlow(payload.locations),
     spendTrend: parseSpendTrend(payload.spend_trend),
   };
 }

@@ -202,7 +202,7 @@
     "open_thread": "在 T3 Code 中開啟執行緒 {{title}}"
   },
   "ci_status": {
-    "subtitle": "GitHub Actions 執行、成本及工作執行位置",
+    "subtitle": "執行什麼、在哪裡執行、花費多少",
     "generated": "資料產生於 {{time}}",
     "range": "時間範圍",
     "range_24h": "24 小時",
@@ -221,6 +221,12 @@
       "partial": "已收到的執行中沒有失敗或進行中的執行",
       "unavailable": "GitHub 執行狀態無法使用",
       "unavailable_detail": "收集器回報了錯誤且未傳回任何執行，失敗可能被隱藏。"
+    },
+    "headline": {
+      "tests_off": "所有儲存庫的自動測試均已關閉",
+      "tests_off_some": "以下儲存庫的自動測試已關閉：{{repos}}",
+      "failing": "development 在以下儲存庫失敗：{{repos}}",
+      "passing": "development 通過"
     },
     "stale": "已過期",
     "stale_detail": "資料產生於{{age}}；通常每 10 分鐘更新一次。",
@@ -259,9 +265,6 @@
     "vs_previous_7d": "對比前 7 天",
     "no_comparison": "無前期資料",
     "no_change": "無變化",
-    "trend": "每日成本",
-    "trend_label": "每日成本：{{values}}",
-    "no_trend": "每日資料不足，無法顯示趨勢。",
     "window_missing": "未回報此時間範圍。",
     "repos_title": "依儲存庫統計成本",
     "changes_hint": "變更：僅統計追蹤儲存庫 development 的首父提交更新",
@@ -274,64 +277,25 @@
     "no_local": "未回報本機執行。",
     "no_runners": "此時間範圍沒有執行器明細。",
     "flow": {
-      "title": "作業流程",
-      "hint": "一次變更的典型路徑。展開步驟查看確切路由。",
-      "runs": "執行內容",
-      "where": "執行位置",
+      "title": "變更如何進入正式環境",
+      "rules_read": "合併規則讀取於",
       "when": "時機",
-      "label": "標籤",
-      "exact": "確切路由（{{value}}）",
-      "other": "其他已回報路由（{{value}}）",
-      "no_exact": "此步驟未回報確切路由。",
-      "not_reported": "收集器未回報確切路由，因此僅顯示典型路徑。",
-      "branch_of_pr": "步驟 2 的分支",
-      "branch_note": "步驟 2 的分支。除非必須執行，發布不會等待它。",
-      "steps": {
-        "local": {
-          "title": "推送前",
-          "trigger": "提交或推送時執行 Git 鉤子",
-          "where": "Git 鉤子在你的本機檢出中執行。符合條件的測試可能轉到 vm1 或 vm2 Linux 工作機。"
-        },
-        "pr": {
-          "title": "拉取請求與 development",
-          "trigger": "拉取請求開啟或 development 更新時",
-          "where": "GitHub Actions，執行於 Blacksmith 與 GitHub 執行器"
-        },
-        "full": {
-          "title": "完整 CI",
-          "pill": "依條件",
-          "trigger": "高風險 Platform 變更必須加上 full-ci 標籤。你也可以手動請求完整 CI。",
-          "where": "GitHub Actions。PostgreSQL 測試在兩個儲存庫中針對 PostgreSQL 服務執行。Playwright Chromium 只在 Platform 中執行，使用 Blacksmith 8 vCPU 執行器和模擬 API。"
-        },
-        "release": {
-          "title": "發布前演練",
-          "trigger": "將候選版本標記為就緒前必須完成",
-          "where": "託管開發環境上的隔離瀏覽器，在 GitHub Actions 之外"
-        },
-        "manual": {
-          "title": "託管開發環境冒煙測試",
-          "pill": "選用，手動",
-          "trigger": "可選，在 Actions 頁面手動啟動，在 Blacksmith 上執行的 GitHub Actions",
-          "where": "針對託管開發環境執行。登入並檢查頁面；唯讀。"
-        }
-      },
-      "jobs": {
-        "checks": "提交檢查",
-        "affected": "受影響測試",
-        "heavy": "重型作業",
-        "unit": "單元測試",
-        "static": "靜態檢查",
-        "postgres": "PostgreSQL 服務測試 · Platform 和 Pipelines",
-        "browser": "Playwright Chromium 測試 · 僅 Platform",
-        "upload": "上傳",
-        "processed": "等待處理",
-        "ask": "提問",
-        "open_source": "開啟引用來源",
-        "cleanup": "清理",
-        "sign_in": "登入",
-        "pages": "檢查頁面"
-      }
+      "where": "位置",
+      "runs": "執行內容",
+      "stops": "什麼能阻止它",
+      "off": "已關閉",
+      "optional": "選用",
+      "nothing_required": "無",
+      "tests_optional": "不要求測試結果",
+      "tests_required": "以下儲存庫必須通過測試：{{repos}}",
+      "size_hint": "最近 {{value}} 次執行的中位數",
+      "size_note": "時間和成本為最近 7 天典型執行的數值，依定價計算。",
+      "extras": "定時或手動執行（{{value}}）",
+      "changed": "部分細節可能已過時。自 {{date}} 起有變更：{{files}}",
+      "not_reported": "尚未回報程式碼流程。"
     },
+    "details_title": "成本與機器",
+    "details_hint": "依儲存庫、工作流程和執行器",
     "observed": {
       "title": "實際活動",
       "hint": "依機器與執行器彙總。無法將作業歸屬到上方的某個步驟。",
@@ -348,8 +312,6 @@
       "runner_github": "GitHub 託管 · {{os}}",
       "runner_arm": "{{name}} · Arm"
     },
-    "review_title": "最新代理評估",
-    "no_review": "尚無評估。",
     "limits_title": "資料來源限制與說明",
     "limits": {
       "price": "成本為依 Blacksmith 定價的估算，並非帳單金額。",

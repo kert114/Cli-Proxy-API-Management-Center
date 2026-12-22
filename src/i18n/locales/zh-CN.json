@@ -202,7 +202,7 @@
     "open_thread": "在 T3 Code 中打开线程 {{title}}"
   },
   "ci_status": {
-    "subtitle": "GitHub Actions 运行、成本及任务运行位置",
+    "subtitle": "运行什么、在哪里运行、花费多少",
     "generated": "数据生成于 {{time}}",
     "range": "时间范围",
     "range_24h": "24 小时",
@@ -221,6 +221,12 @@
       "partial": "已收到的运行中没有失败或进行中的运行",
       "unavailable": "GitHub 运行状态不可用",
       "unavailable_detail": "采集器报告了错误且未返回任何运行，失败可能被隐藏。"
+    },
+    "headline": {
+      "tests_off": "所有仓库的自动测试均已关闭",
+      "tests_off_some": "以下仓库的自动测试已关闭：{{repos}}",
+      "failing": "development 在以下仓库失败：{{repos}}",
+      "passing": "development 通过"
     },
     "stale": "已过期",
     "stale_detail": "数据生成于{{age}}；通常每 10 分钟更新一次。",
@@ -259,9 +265,6 @@
     "vs_previous_7d": "对比前 7 天",
     "no_comparison": "无上期数据",
     "no_change": "无变化",
-    "trend": "每日成本",
-    "trend_label": "每日成本：{{values}}",
-    "no_trend": "每日数据不足，无法显示趋势。",
     "window_missing": "未报告此时间窗口。",
     "repos_title": "按仓库统计成本",
     "changes_hint": "变更：仅统计跟踪仓库 development 的首父提交更新",
@@ -274,64 +277,25 @@
     "no_local": "未报告本地执行。",
     "no_runners": "此时间窗口没有运行器明细。",
     "flow": {
-      "title": "作业流程",
-      "hint": "一次变更的典型路径。展开步骤查看确切路由。",
-      "runs": "运行内容",
-      "where": "运行位置",
+      "title": "变更如何进入生产环境",
+      "rules_read": "合并规则读取于",
       "when": "时机",
-      "label": "标签",
-      "exact": "确切路由（{{value}}）",
-      "other": "其他已报告路由（{{value}}）",
-      "no_exact": "此步骤未报告确切路由。",
-      "not_reported": "采集器未报告确切路由，因此仅显示典型路径。",
-      "branch_of_pr": "步骤 2 的分支",
-      "branch_note": "步骤 2 的分支。除非必须运行，发布不会等待它。",
-      "steps": {
-        "local": {
-          "title": "推送前",
-          "trigger": "提交或推送时运行 Git 钩子",
-          "where": "Git 钩子在你的本地检出中运行。符合条件的测试可能转到 vm1 或 vm2 Linux 工作机。"
-        },
-        "pr": {
-          "title": "拉取请求与 development",
-          "trigger": "拉取请求打开或 development 更新时",
-          "where": "GitHub Actions，运行于 Blacksmith 与 GitHub 运行器"
-        },
-        "full": {
-          "title": "完整 CI",
-          "pill": "按条件",
-          "trigger": "高风险 Platform 变更必须添加 full-ci 标签。你也可以手动请求完整 CI。",
-          "where": "GitHub Actions。PostgreSQL 测试在两个仓库中针对 PostgreSQL 服务运行。Playwright Chromium 只在 Platform 中运行，使用 Blacksmith 8 vCPU 运行器和模拟 API。"
-        },
-        "release": {
-          "title": "发布前演练",
-          "trigger": "将候选版本标记为就绪前必须完成",
-          "where": "托管开发环境上的隔离浏览器，在 GitHub Actions 之外"
-        },
-        "manual": {
-          "title": "托管开发环境冒烟测试",
-          "pill": "可选，手动",
-          "trigger": "可选，在 Actions 页面手动启动，在 Blacksmith 上运行的 GitHub Actions",
-          "where": "针对托管开发环境运行。登录并检查页面；只读。"
-        }
-      },
-      "jobs": {
-        "checks": "提交检查",
-        "affected": "受影响测试",
-        "heavy": "重型作业",
-        "unit": "单元测试",
-        "static": "静态检查",
-        "postgres": "PostgreSQL 服务测试 · Platform 和 Pipelines",
-        "browser": "Playwright Chromium 测试 · 仅 Platform",
-        "upload": "上传",
-        "processed": "等待处理",
-        "ask": "提问",
-        "open_source": "打开引用来源",
-        "cleanup": "清理",
-        "sign_in": "登录",
-        "pages": "检查页面"
-      }
+      "where": "位置",
+      "runs": "运行内容",
+      "stops": "什么能阻止它",
+      "off": "已关闭",
+      "optional": "可选",
+      "nothing_required": "无",
+      "tests_optional": "不要求测试结果",
+      "tests_required": "以下仓库必须通过测试：{{repos}}",
+      "size_hint": "最近 {{value}} 次运行的中位数",
+      "size_note": "时间和成本为最近 7 天典型运行的数值，按标价计算。",
+      "extras": "定时或手动运行（{{value}}）",
+      "changed": "部分细节可能已过时。自 {{date}} 起有变更：{{files}}",
+      "not_reported": "尚未报告代码流程。"
     },
+    "details_title": "成本与机器",
+    "details_hint": "按仓库、工作流和运行器",
     "observed": {
       "title": "实际活动",
       "hint": "按机器和运行器汇总。无法将作业归属到上面的某个步骤。",
@@ -348,8 +312,6 @@
       "runner_github": "GitHub 托管 · {{os}}",
       "runner_arm": "{{name}} · Arm"
     },
-    "review_title": "最新智能体评估",
-    "no_review": "暂无评估。",
     "limits_title": "数据来源限制与说明",
     "limits": {
       "price": "成本为按 Blacksmith 标价的估算，并非账单金额。",
