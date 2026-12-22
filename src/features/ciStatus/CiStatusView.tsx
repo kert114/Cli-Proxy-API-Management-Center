@@ -199,6 +199,12 @@ function StatusCard({
               ? t('ci_status.attention.unavailable_detail')
               : t('ci_status.attention.sample', { count: snapshot.runs.length })}
             {sampled && ` (${sampled})`}
+            {!reliable && current && headline.kind.startsWith('tests_off') && (
+              <>
+                {'. '}
+                {t('ci_status.flow.read')} <Time ms={flow?.readAt} now={now} />
+              </>
+            )}
           </p>
         </div>
       </div>

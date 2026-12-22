@@ -841,11 +841,18 @@ describe('CI code flow view', () => {
     const cancelled = push('sample-api', 'cancelled', '2026-12-15T09:45:00Z');
     expect(developmentHealth(parse([...failed, cancelled]).runs).failing).toEqual(['sample-api']);
     expect(headline(parse([...passed, cancelled]))).toEqual({ kind: 'unknown' });
+    const undated = push('sample-api', 'failure', 'not a time');
+    expect(headline(parse([...passed, undated]))).toEqual({ kind: 'unknown' });
 
     await i18n.changeLanguage('en');
     expect(render({ locations: withMeta(allOff) })).toContain(
       'Main test suites are off for development PRs in all 2 tracked repos'
     );
+    // After a failed refresh the switches are the last good reading, so date them up front.
+    const card = (errors: string[]) =>
+      render({ locations: withMeta(allOff), errors }).split('How a change reaches production')[0];
+    expect(card([])).not.toContain('Switches and merge rules read');
+    expect(card(['Workflow files unavailable'])).toContain('Switches and merge rules read');
   });
 
   test('never claims a pass from stale, failed or incomplete data', async () => {

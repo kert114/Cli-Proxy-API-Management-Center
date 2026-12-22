@@ -93,7 +93,9 @@ export function developmentHealth(runs: CiRun[]) {
   let passed = finished.size > 0;
   for (const group of finished.values()) {
     group.sort((a, b) => (b.created ?? 0) - (a.created ?? 0));
-    if (group[0].conclusion !== 'success') passed = false;
+    // Without a start time, nobody can say which result is newest.
+    if (group[0].conclusion !== 'success' || group.some((run) => run.created === undefined))
+      passed = false;
     const last = group.find((run) => isRunFailed(run) || run.conclusion === 'success');
     if (last && isRunFailed(last)) failing.add(last.repo);
   }
